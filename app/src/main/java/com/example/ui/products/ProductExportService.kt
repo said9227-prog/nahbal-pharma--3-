@@ -97,6 +97,7 @@ object ProductExportService {
         val section = paint(TEAL, 14f, true)
         val title = paint(Color.WHITE, 19f, true)
         val small = paint(Color.GRAY, 8f)
+        val subtitle = paint(Color.WHITE, 10f)
 
         fun newPage() {
             document.finishPage(page)
@@ -138,7 +139,7 @@ object ProductExportService {
         val heading = "نهبل فارما"
         canvas.drawText(heading, PAGE_W - MARGIN - title.measureText(heading), 38f, title)
         val sub = "تقرير بيانات الصنف الطبي"
-        canvas.drawText(sub, PAGE_W - MARGIN - body.measureText(sub), 61f, body.apply { color = Color.WHITE; textSize = 10f })
+        canvas.drawText(sub, PAGE_W - MARGIN - subtitle.measureText(sub), 61f, subtitle)
         y = 112f
 
         product.imageUri?.let { path ->
