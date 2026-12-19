@@ -49,6 +49,10 @@ fun ProductsScreen(viewModel: MainViewModel) {
 
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedProductForDetail by remember { mutableStateOf<ProductEntity?>(null) }
+    var productToEdit by remember { mutableStateOf<ProductEntity?>(null) }
+    var showEditPassword by remember { mutableStateOf(false) }
+    var editUnlocked by remember { mutableStateOf(false) }
+    val settings by viewModel.settings.collectAsState()
 
     val filteredProducts = if (selectedCategory == "الكل") {
         products
@@ -257,31 +261,45 @@ fun ProductsScreen(viewModel: MainViewModel) {
             onDelete = {
                 viewModel.deleteProduct(product)
                 selectedProductForDetail = null
+            },
+            onEdit = {
+                productToEdit = product
+                selectedProductForDetail = null
+                if (EditAccess.isConfigured(settings)) editUnlocked = true else showEditPassword = true
             }
         )
+    }
+    if (showEditPassword) {
+        EditPasswordDialog(settings = settings, onDismiss = { showEditPassword = false; productToEdit = null },
+            onGranted = { showEditPassword = false; editUnlocked = true })
+    }
+    productToEdit?.takeIf { editUnlocked }?.let { target ->
+        AddEditProductDialog(initialProduct = target, existingCountries = countries.drop(1),
+            onDismiss = { productToEdit = null; editUnlocked = false },
+            onSave = { viewModel.updateProduct(it); productToEdit = null; editUnlocked = false })
     }
 }
 
 @Composable
-fun AddEditProductDialog(onDismiss: () -> Unit, onSave: (ProductEntity) -> Unit) {
-    var tradeNameAr by remember { mutableStateOf("") }
-    var tradeNameEn by remember { mutableStateOf("") }
-    var scientificNameAr by remember { mutableStateOf("") }
-    var scientificNameEn by remember { mutableStateOf("") }
-    var strength by remember { mutableStateOf("") }
-    var dosageForm by remember { mutableStateOf("Vial") }
-    var packSize by remember { mutableStateOf("") }
-    var unit by remember { mutableStateOf("Box") }
-    var description by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("Antibiotics") }
-    var manufacturer by remember { mutableStateOf("") }
-    var countryOfOrigin by remember { mutableStateOf("الهند (India)") }
-    var brandName by remember { mutableStateOf("") }
-    var registrationNo by remember { mutableStateOf("") }
-    var qualityCertificates by remember { mutableStateOf("WHO-GMP") }
+fun AddEditProductDialog(initialProduct: ProductEntity? = null, existingCountries: List<String> = emptyList(), onDismiss: () -> Unit, onSave: (ProductEntity) -> Unit) {
+    var tradeNameAr by remember(initialProduct) { mutableStateOf(initialProduct?.tradeNameAr ?: "") }
+    var tradeNameEn by remember(initialProduct) { mutableStateOf(initialProduct?.tradeNameEn ?: "") }
+    var scientificNameAr by remember(initialProduct) { mutableStateOf(initialProduct?.scientificNameAr ?: "") }
+    var scientificNameEn by remember(initialProduct) { mutableStateOf(initialProduct?.scientificNameEn ?: "") }
+    var strength by remember(initialProduct) { mutableStateOf(initialProduct?.strength ?: "") }
+    var dosageForm by remember(initialProduct) { mutableStateOf(initialProduct?.dosageForm ?: "Vial") }
+    var packSize by remember(initialProduct) { mutableStateOf(initialProduct?.packSize ?: "") }
+    var unit by remember(initialProduct) { mutableStateOf(initialProduct?.unit ?: "Box") }
+    var description by remember(initialProduct) { mutableStateOf(initialProduct?.description ?: "") }
+    var category by remember(initialProduct) { mutableStateOf(initialProduct?.category ?: "Antibiotics") }
+    var manufacturer by remember(initialProduct) { mutableStateOf(initialProduct?.manufacturer ?: "") }
+    var countryOfOrigin by remember(initialProduct) { mutableStateOf(initialProduct?.countryOfOrigin ?: "الهند (India)") }
+    var brandName by remember(initialProduct) { mutableStateOf(initialProduct?.brandName ?: "") }
+    var registrationNo by remember(initialProduct) { mutableStateOf(initialProduct?.registrationNo ?: "") }
+    var qualityCertificates by remember(initialProduct) { mutableStateOf(initialProduct?.qualityCertificates ?: "WHO-GMP") }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var imagePath by remember { mutableStateOf<String?>(null) }
+    var imagePath by remember(initialProduct) { mutableStateOf(initialProduct?.imageUri) }
     var imageBusy by remember { mutableStateOf(false) }
     var imageError by remember { mutableStateOf<String?>(null) }
 
@@ -307,7 +325,7 @@ fun AddEditProductDialog(onDismiss: () -> Unit, onSave: (ProductEntity) -> Unit)
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
-        title = { Text("إضافة صنف طبي جديد", fontWeight = FontWeight.Bold) },
+        title = { Text(if (initialProduct == null) "إضافة صنف طبي جديد" else "تعديل بيانات الصنف", fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier
@@ -348,28 +366,26 @@ fun AddEditProductDialog(onDismiss: () -> Unit, onSave: (ProductEntity) -> Unit)
             Button(onClick = {
                 if (tradeNameEn.isNotBlank() || tradeNameAr.isNotBlank()) {
                     onSave(
-                        ProductEntity(
-                            imageUri = imagePath,
-                            tradeNameAr = tradeNameAr,
-                            tradeNameEn = tradeNameEn,
-                            scientificNameAr = scientificNameAr,
-                            scientificNameEn = scientificNameEn,
-                            strength = strength,
-                            dosageForm = dosageForm,
-                            packSize = packSize,
-                            unit = unit,
-                            description = description,
-                            category = category,
-                            manufacturer = manufacturer,
-                            countryOfOrigin = countryOfOrigin,
-                            brandName = brandName,
-                            registrationNo = registrationNo,
-                            qualityCertificates = qualityCertificates
+                        (initialProduct ?: ProductEntity(
+                            tradeNameAr = tradeNameAr, tradeNameEn = tradeNameEn,
+                            scientificNameAr = scientificNameAr, scientificNameEn = scientificNameEn,
+                            strength = strength, dosageForm = dosageForm, packSize = packSize, unit = unit,
+                            description = description, category = category, manufacturer = manufacturer,
+                            countryOfOrigin = countryOfOrigin, brandName = brandName,
+                            registrationNo = registrationNo, qualityCertificates = qualityCertificates
+                        )).copy(
+                            imageUri = imagePath, tradeNameAr = tradeNameAr, tradeNameEn = tradeNameEn,
+                            scientificNameAr = scientificNameAr, scientificNameEn = scientificNameEn,
+                            strength = strength, dosageForm = dosageForm, packSize = packSize, unit = unit,
+                            description = description, category = category, manufacturer = manufacturer,
+                            countryOfOrigin = countryOfOrigin, brandName = brandName,
+                            registrationNo = registrationNo, qualityCertificates = qualityCertificates,
+                            updatedAt = System.currentTimeMillis()
                         )
                     )
                 }
             }) {
-                Text("حفظ")
+                Text(if (initialProduct == null) "حفظ الصنف" else "حفظ التعديلات")
             }
         },
         dismissButton = {
@@ -381,7 +397,7 @@ fun AddEditProductDialog(onDismiss: () -> Unit, onSave: (ProductEntity) -> Unit)
 }
 
 @Composable
-fun ProductDetailDialog(product: ProductEntity, viewModel: MainViewModel, onDismiss: () -> Unit, onDelete: () -> Unit) {
+fun ProductDetailDialog(product: ProductEntity, viewModel: MainViewModel, onDismiss: () -> Unit, onDelete: () -> Unit, onEdit: () -> Unit) {
     val offers by viewModel.getOffersForProduct(product.id).collectAsState(initial = emptyList())
     val suppliers by viewModel.suppliers.collectAsState()
     val supplierNames = remember(suppliers) { suppliers.associate { it.id to (it.nameAr.ifBlank { it.nameEn }) } }
@@ -428,8 +444,9 @@ fun ProductDetailDialog(product: ProductEntity, viewModel: MainViewModel, onDism
             }
         },
         dismissButton = {
-            TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                Text("حذف الصنف")
+            Row {
+                TextButton(onClick = onEdit) { Icon(Icons.Default.Edit, null); Text("تعديل") }
+                TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("حذف الصنف") }
             }
         }
     )
