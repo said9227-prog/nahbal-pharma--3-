@@ -365,7 +365,7 @@ fun AddEditProductDialog(initialProduct: ProductEntity? = null, existingCountrie
                             Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.AddAPhoto, contentDescription = null, modifier = Modifier.size(34.dp)) }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { try { cameraUri = ProductImageStorage.createCameraCaptureUri(context); cameraLauncher.launch(cameraUri) } catch (e: Exception) { imageError = "تعذر فتح الكاميرا: ${e.localizedMessage}" } }, enabled = !imageBusy, modifier = Modifier.weight(1f)) { Icon(Icons.Default.PhotoCamera, null); Text("التقاط") }
+                            OutlinedButton(onClick = { try { val captureUri = ProductImageStorage.createCameraCaptureUri(context); cameraUri = captureUri; cameraLauncher.launch(captureUri) } catch (e: Exception) { imageError = "تعذر فتح الكاميرا: ${e.localizedMessage}" } }, enabled = !imageBusy, modifier = Modifier.weight(1f)) { Icon(Icons.Default.PhotoCamera, null); Text("التقاط") }
                             OutlinedButton(onClick = { galleryLauncher.launch(arrayOf("image/*")) }, enabled = !imageBusy, modifier = Modifier.weight(1f)) { Icon(Icons.Default.PhotoLibrary, null); Text("المعرض") }
                         }
                         if (imagePath != null) TextButton(onClick = { imagePath = null }) { Text("إزالة الصورة") }
