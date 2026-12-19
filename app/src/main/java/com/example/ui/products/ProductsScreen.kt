@@ -335,7 +335,11 @@ fun AddEditProductDialog(initialProduct: ProductEntity? = null, existingCountrie
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             imageBusy = true
-            try { imagePath = withContext(Dispatchers.IO) { ProductImageStorage.saveUri(context, uri) } }
+            imageError = null
+            try {
+                try { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+                imagePath = withContext(Dispatchers.IO) { ProductImageStorage.saveUri(context, uri) }
+            }
             catch (e: Exception) { imageError = "تعذر قراءة الصورة: ${e.localizedMessage ?: "صيغة غير مدعومة"}" }
             finally { imageBusy = false }
         }
@@ -371,6 +375,8 @@ fun AddEditProductDialog(initialProduct: ProductEntity? = null, existingCountrie
                     item { OutlinedTextField(value = tradeNameAr, onValueChange = { tradeNameAr = it }, label = { Text("الاسم التجاري بالعربية") }, modifier = Modifier.fillMaxWidth()) }
                     item { OutlinedTextField(value = tradeNameEn, onValueChange = { tradeNameEn = it }, label = { Text("الاسم التجاري بالإنجليزية") }, modifier = Modifier.fillMaxWidth()) }
                     item { OutlinedTextField(value = scientificNameEn, onValueChange = { scientificNameEn = it }, label = { Text("الاسم العلمي (English)") }, modifier = Modifier.fillMaxWidth()) }
+                    item { OutlinedTextField(value = scientificNameAr, onValueChange = { scientificNameAr = it }, label = { Text("الاسم العلمي بالعربية") }, modifier = Modifier.fillMaxWidth()) }
+                    item { OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("وصف الصنف") }, modifier = Modifier.fillMaxWidth(), minLines = 2) }
                     item { OutlinedTextField(value = strength, onValueChange = { strength = it }, label = { Text("التركيز Strength (e.g. 1g)") }, modifier = Modifier.fillMaxWidth()) }
                     item { OutlinedTextField(value = dosageForm, onValueChange = { dosageForm = it }, label = { Text("الشكل الصيدلاني (Vial / Tablet)") }, modifier = Modifier.fillMaxWidth()) }
                     item { OutlinedTextField(value = packSize, onValueChange = { packSize = it }, label = { Text("حجم العبوة Pack Size") }, modifier = Modifier.fillMaxWidth()) }
@@ -378,6 +384,9 @@ fun AddEditProductDialog(initialProduct: ProductEntity? = null, existingCountrie
                     item { OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("التصنيف الطبي Category") }, modifier = Modifier.fillMaxWidth()) }
                     item { OutlinedTextField(value = manufacturer, onValueChange = { manufacturer = it }, label = { Text("الشركة المصنعة Manufacturer") }, modifier = Modifier.fillMaxWidth()) }
                     item { OutlinedTextField(value = countryOfOrigin, onValueChange = { countryOfOrigin = it }, label = { Text("بلد المنشأ Country of Origin") }, modifier = Modifier.fillMaxWidth()) }
+                    item { OutlinedTextField(value = brandName, onValueChange = { brandName = it }, label = { Text("العلامة التجارية") }, modifier = Modifier.fillMaxWidth()) }
+                    item { OutlinedTextField(value = registrationNo, onValueChange = { registrationNo = it }, label = { Text("رقم التسجيل") }, modifier = Modifier.fillMaxWidth()) }
+                    item { OutlinedTextField(value = qualityCertificates, onValueChange = { qualityCertificates = it }, label = { Text("شهادات الجودة") }, modifier = Modifier.fillMaxWidth()) }
                 }
             }
         },
