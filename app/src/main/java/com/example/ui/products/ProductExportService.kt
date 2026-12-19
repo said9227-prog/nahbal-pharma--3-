@@ -33,9 +33,11 @@ object ProductExportService {
     private const val TEAL = 0xFF168C88.toInt()
     private const val LIGHT = 0xFFF0F4F7.toInt()
 
-    fun buildText(product: ProductEntity, offers: List<PriceOfferEntity>): String = buildString {
+    fun buildText(product: ProductEntity, offers: List<PriceOfferEntity>, supplierNames: Map<Long, String> = emptyMap()): String = buildString {
         appendLine("════════════════════════════════")
         appendLine("نهبل فارما | بيانات الصنف الطبي")
+        appendLine("رقم الصنف: ${product.id}")
+        appendLine("آخر تحديث: ${date(product.updatedAt)}")
         appendLine("════════════════════════════════")
         appendLine("الاسم التجاري بالعربية: ${product.tradeNameAr}")
         appendLine("Trade name: ${product.tradeNameEn}")
@@ -63,6 +65,7 @@ object ProductExportService {
             appendLine("السعر: ${offer.price} ${offer.currency}")
             appendLine("الكمية المتاحة: ${offer.availableQty}")
             appendLine("مدة التوريد: ${offer.supplyDurationDays} يوم")
+            appendLine("المورد: ${supplierNames[offer.supplierId] ?: "مورد رقم ${offer.supplierId}"}")
             appendLine("رقم المورد: ${offer.supplierId}")
             appendLine("تاريخ العرض: ${date(offer.offerDate)}")
             appendLine("صلاحية العرض: ${date(offer.expiryDate)}")
@@ -77,7 +80,7 @@ object ProductExportService {
         appendLine("تم إنشاء التقرير بواسطة تطبيق نهبل فارما.")
     }
 
-    fun createPdf(context: Context, product: ProductEntity, offers: List<PriceOfferEntity>): File {
+    fun createPdf(context: Context, product: ProductEntity, offers: List<PriceOfferEntity>, supplierNames: Map<Long, String> = emptyMap()): File {
         val outputDir = File(context.cacheDir, "product_exports").apply { mkdirs() }
         val safeName = safeFileName(product.tradeNameEn.ifBlank { product.tradeNameAr })
         val file = File(outputDir, "${safeName}_report.pdf")
@@ -162,6 +165,8 @@ object ProductExportService {
         }
 
         drawSection("المعلومات الأساسية")
+        drawField("رقم الصنف", product.id.toString())
+        drawField("آخر تحديث", date(product.updatedAt))
         drawField("الاسم التجاري بالعربية", product.tradeNameAr)
         drawField("Trade name", product.tradeNameEn)
         drawField("الاسم العلمي بالعربية", product.scientificNameAr)
@@ -189,6 +194,7 @@ object ProductExportService {
             drawField("السعر", "${offer.price} ${offer.currency}")
             drawField("الكمية المتاحة", offer.availableQty.toString())
             drawField("مدة التوريد", "${offer.supplyDurationDays} يوم")
+            drawField("المورد", supplierNames[offer.supplierId] ?: "مورد رقم ${offer.supplierId}")
             drawField("رقم المورد", offer.supplierId.toString())
             drawField("تاريخ العرض", date(offer.offerDate))
             drawField("صلاحية العرض", date(offer.expiryDate))
@@ -211,7 +217,7 @@ object ProductExportService {
      * Writes an Excel-compatible .xlsx workbook with RTL sheets, styled headers,
      * frozen headings, filters, sensible widths and landscape print setup.
      */
-    fun createXlsx(context: Context, product: ProductEntity, offers: List<PriceOfferEntity>): File {
+    fun createXlsx(context: Context, product: ProductEntity, offers: List<PriceOfferEntity>, supplierNames: Map<Long, String> = emptyMap()): File {
         val outputDir = File(context.cacheDir, "product_exports").apply { mkdirs() }
         val safeName = safeFileName(product.tradeNameEn.ifBlank { product.tradeNameAr })
         val file = File(outputDir, "${safeName}_report.xlsx")
@@ -269,6 +275,8 @@ ${if (imageFile != null) """<Override PartName="/xl/drawings/drawing1.xml" Conte
                 "بلد المنشأ" to product.countryOfOrigin,
                 "العلامة التجارية" to product.brandName,
                 "رقم التسجيل" to product.registrationNo,
+                "رقم الصنف" to product.id.toString(),
+                "آخر تحديث" to date(product.updatedAt),
                 "شهادات الجودة" to product.qualityCertificates,
                 "الوصف" to product.description,
                 "الحد الأدنى للصلاحية المطلوبة (شهر)" to product.minRequiredShelfLifeMonths.toString(),
@@ -303,14 +311,14 @@ ${if (imageFile != null) """<Override PartName="/xl/drawings/drawing1.xml" Conte
 </worksheet>""")
             sheet1Rels?.let { entry("xl/worksheets/_rels/sheet1.xml.rels", it) }
 
-            val offerHeaders = listOf("السعر", "العملة", "الكمية المتاحة", "مدة التوريد (يوم)", "رقم المورد", "تاريخ العرض", "تاريخ انتهاء العرض", "شروط الدفع", "بلد المنشأ", "المصنع", "انتهاء صلاحية المنتج", "ملاحظات")
+            val offerHeaders = listOf("السعر", "العملة", "الكمية المتاحة", "مدة التوريد (يوم)", "اسم المورد", "رقم المورد", "تاريخ العرض", "تاريخ انتهاء العرض", "شروط الدفع", "بلد المنشأ", "المصنع", "انتهاء صلاحية المنتج", "ملاحظات")
             val offerRows = buildString {
                 append("<row r=\"1\" ht=\"28\" customHeight=\"1\">")
                 offerHeaders.forEachIndexed { i, v -> append(cell("${colName(i + 1)}1", v, 1)) }
                 append("</row>")
                 offers.forEachIndexed { index, offer ->
                     val values = listOf(offer.price.toString(), offer.currency, offer.availableQty.toString(),
-                        offer.supplyDurationDays.toString(), offer.supplierId.toString(), date(offer.offerDate),
+                        offer.supplyDurationDays.toString(), supplierNames[offer.supplierId] ?: "مورد رقم ${offer.supplierId}", offer.supplierId.toString(), date(offer.offerDate),
                         date(offer.expiryDate), offer.paymentTerms, offer.countryOfOrigin, offer.manufacturer,
                         offer.shelfLifeExpiryDate?.let(::date) ?: "", offer.notes)
                     val row = index + 2
