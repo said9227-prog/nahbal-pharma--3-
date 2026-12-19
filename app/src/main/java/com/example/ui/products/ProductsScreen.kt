@@ -373,6 +373,7 @@ fun AddEditProductDialog(onDismiss: () -> Unit, onSave: (ProductEntity) -> Unit)
 
 @Composable
 fun ProductDetailDialog(product: ProductEntity, viewModel: MainViewModel, onDismiss: () -> Unit, onDelete: () -> Unit) {
+    val context = LocalContext.current
     val offers by viewModel.getOffersForProduct(product.id).collectAsState(initial = emptyList())
 
     AlertDialog(
@@ -409,7 +410,7 @@ fun ProductDetailDialog(product: ProductEntity, viewModel: MainViewModel, onDism
             }
         },
         confirmButton = {
-            TextButton(onClick = { ProductImageStorage.share(LocalContext.current, product) }) {
+            TextButton(onClick = { ProductImageStorage.share(context, product) }) {
                 Icon(Icons.Default.Share, contentDescription = null)
                 Text("مشاركة الصنف")
             }
