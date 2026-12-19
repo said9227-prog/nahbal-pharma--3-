@@ -373,8 +373,8 @@ fun AddEditProductDialog(onDismiss: () -> Unit, onSave: (ProductEntity) -> Unit)
 
 @Composable
 fun ProductDetailDialog(product: ProductEntity, viewModel: MainViewModel, onDismiss: () -> Unit, onDelete: () -> Unit) {
-    val context = LocalContext.current
     val offers by viewModel.getOffersForProduct(product.id).collectAsState(initial = emptyList())
+    var showExportDialog by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -404,20 +404,146 @@ fun ProductDetailDialog(product: ProductEntity, viewModel: MainViewModel, onDism
                     Text("لا توجد عروض أسعار مسجلة لهذا الصنف حالياً.", style = MaterialTheme.typography.bodySmall)
                 } else {
                     offers.forEach { offer ->
-                        Text("• السعر: ${offer.price} ${offer.currency} | التوريد: ${offer.supplyDurationDays} يوم")
+                        Text("• ${offer.price} ${offer.currency} | الكمية: ${offer.availableQty} | التوريد: ${offer.supplyDurationDays} يوم")
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { ProductImageStorage.share(context, product, offers) }) {
+            Button(onClick = { showExportDialog = true }) {
                 Icon(Icons.Default.Share, contentDescription = null)
-                Text("مشاركة الصنف")
+                Spacer(Modifier.width(6.dp))
+                Text("مشاركة / تصدير")
             }
         },
         dismissButton = {
             TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                 Text("حذف الصنف")
+            }
+        }
+    )
+    if (showExportDialog) {
+        ProductExportDialog(product, offers, onDismiss = { showExportDialog = false })
+    }
+}
+
+@Composable
+fun ProductExportDialog(
+    product: ProductEntity,
+    offers: List<com.example.data.entity.PriceOfferEntity>,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var selectedFormat by remember { mutableStateOf("pdf") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var textShareReturned by remember { mutableStateOf(false) }
+    val hasImage = !product.imageUri.isNullOrBlank() && File(product.imageUri!!).isFile
+
+    val textShareLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        // The Sharesheet returns control after the user leaves the target app.
+        // Ask explicitly before opening the separate image share flow.
+        if (hasImage) textShareReturned = true else onDismiss()
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = {
+            Text(
+                if (textShareReturned) "مشاركة صورة الصنف" else "طريقة مشاركة الصنف",
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (textShareReturned) {
+                    Text("إذا انتهيت من إرسال النص، يمكنك الآن مشاركة صورة الصنف بشكل منفصل.")
+                    Text("ستفتح قائمة المشاركة لاختيار واتساب أو أي تطبيق آخر.")
+                } else {
+                    Text("اختر الصيغة المناسبة. سيتم تضمين بيانات الصنف وعروض الأسعار في الملفات.")
+                    listOf(
+                        Triple("pdf", "PDF", "تقرير منسق للطباعة والحفظ، مع صورة الصنف."),
+                        Triple("xlsx", "Excel", "جدول قابل للفرز والتصفية والتعديل، مع صورة الصنف."),
+                        Triple("text", "نص عادي", "مشاركة التفاصيل كنص، ثم مشاركة الصورة برسالة منفصلة.")
+                    ).forEach { (value, title, description) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selectedFormat == value,
+                                onClick = { selectedFormat = value },
+                                enabled = !busy
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(title, fontWeight = FontWeight.SemiBold)
+                                Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+                if (busy) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text("جارٍ تجهيز الملف...", style = MaterialTheme.typography.bodySmall)
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !busy,
+                onClick = {
+                    if (textShareReturned) {
+                        try {
+                            ProductImageStorage.shareImage(context, product)
+                            onDismiss()
+                        } catch (e: Exception) {
+                            error = "تعذرت مشاركة الصورة: ${e.localizedMessage ?: "خطأ غير معروف"}"
+                        }
+                    } else when (selectedFormat) {
+                        "text" -> {
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_SUBJECT, "بيانات الصنف: ${product.tradeNameEn.ifBlank { product.tradeNameAr }}")
+                                putExtra(android.content.Intent.EXTRA_TEXT, ProductExportService.buildText(product, offers))
+                            }
+                            textShareLauncher.launch(android.content.Intent.createChooser(send, "مشاركة بيانات الصنف كنص"))
+                        }
+                        "pdf", "xlsx" -> {
+                            busy = true
+                            error = null
+                            scope.launch {
+                                try {
+                                    val file = withContext(Dispatchers.IO) {
+                                        if (selectedFormat == "pdf") ProductExportService.createPdf(context, product, offers)
+                                        else ProductExportService.createXlsx(context, product, offers)
+                                    }
+                                    val mime = if (selectedFormat == "pdf") "application/pdf"
+                                    else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                    ProductImageStorage.shareExportFile(
+                                        context, file, mime,
+                                        if (selectedFormat == "pdf") "مشاركة تقرير PDF" else "مشاركة ملف Excel"
+                                    )
+                                    onDismiss()
+                                } catch (e: Exception) {
+                                    error = "تعذر إنشاء الملف: ${e.localizedMessage ?: "خطأ غير معروف"}"
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        }
+                    }
+                }
+            ) {
+                Text(if (textShareReturned) "مشاركة الصورة الآن" else if (selectedFormat == "text") "مشاركة النص" else "إنشاء ومشاركة الملف")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) {
+                Text(if (textShareReturned) "إنهاء" else "إلغاء")
             }
         }
     )
