@@ -248,7 +248,7 @@ fun SupplierDetailDialog(supplier: SupplierEntity, onDismiss: () -> Unit, onDele
             Row {
                 TextButton(onClick = {
                     if (whatsappNumber.isNotBlank()) {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/\${whatsappNumber}"))
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${whatsappNumber}"))
                         try { context.startActivity(intent) } catch (_: Exception) { }
                     }
                 }, enabled = whatsappNumber.isNotBlank()) { Icon(Icons.Default.Chat, null); Text("واتساب") }
@@ -262,7 +262,7 @@ fun SupplierDetailDialog(supplier: SupplierEntity, onDismiss: () -> Unit, onDele
     )
     if (showDeleteConfirm) {
         AlertDialog(onDismissRequest = { showDeleteConfirm = false }, title = { Text("تأكيد حذف المورد") },
-            text = { Text("هل تريد حذف المورد \${supplier.nameAr}؟ لا يمكن التراجع عن هذه العملية.") },
+            text = { Text("هل تريد حذف المورد ${supplier.nameAr}؟ لا يمكن التراجع عن هذه العملية.") },
             confirmButton = { TextButton(onClick = { showDeleteConfirm = false; onDelete() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("نعم، احذف") } },
             dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("إلغاء") } })
     }
