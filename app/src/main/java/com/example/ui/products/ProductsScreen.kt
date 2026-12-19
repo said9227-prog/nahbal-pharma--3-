@@ -47,6 +47,7 @@ fun ProductsScreen(viewModel: MainViewModel) {
     val countryFilter by viewModel.countryFilter.collectAsState()
 
     var selectedCategory by remember { mutableStateOf("الكل") }
+    var countrySearch by remember { mutableStateOf("") }
     val categories = listOf("الكل", "Antibiotics", "Analgesics", "Medical Consumables", "I.V. Fluids", "Gastrointestinal", "Cardiovascular", "Vitamins & Supplements")
     val countries = remember(allProducts) { listOf("الكل") + allProducts.map { it.countryOfOrigin.trim() }.filter { it.isNotBlank() }.distinct().sorted() }
 
@@ -117,14 +118,23 @@ fun ProductsScreen(viewModel: MainViewModel) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("عدسة المنشأ:", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
             }
+            OutlinedTextField(
+                value = countrySearch,
+                onValueChange = { countrySearch = it; viewModel.setCountryFilter(if (it.isBlank()) "الكل" else it) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                singleLine = true,
+                label = { Text("ابحث أو اكتب بلد المنشأ يدوياً") },
+                leadingIcon = { Icon(Icons.Default.Search, null) },
+                trailingIcon = { if (countrySearch.isNotBlank()) IconButton(onClick = { countrySearch = ""; viewModel.setCountryFilter("الكل") }) { Icon(Icons.Default.Clear, null) } }
+            )
             LazyRow(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(countries) { country ->
+                items(countries.filter { countrySearch.isBlank() || it.contains(countrySearch, ignoreCase = true) }) { country ->
                     FilterChip(
                         selected = countryFilter == country,
-                        onClick = { viewModel.setCountryFilter(country) },
+                        onClick = { countrySearch = if (country == "الكل") "" else country; viewModel.setCountryFilter(country) },
                         label = { Text(country) }
                     )
                 }
