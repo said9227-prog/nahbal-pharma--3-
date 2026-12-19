@@ -1,5 +1,14 @@
 package com.example.ui.products
 
+import android.graphics.Bitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import coil.compose.AsyncImage
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -262,6 +271,30 @@ fun AddEditProductDialog(onDismiss: () -> Unit, onSave: (ProductEntity) -> Unit)
     var brandName by remember { mutableStateOf("") }
     var registrationNo by remember { mutableStateOf("") }
     var qualityCertificates by remember { mutableStateOf("WHO-GMP") }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var imagePath by remember { mutableStateOf<String?>(null) }
+    var imageBusy by remember { mutableStateOf(false) }
+    var imageError by remember { mutableStateOf<String?>(null) }
+
+    fun saveCapturedBitmap(bitmap: Bitmap?) {
+        if (bitmap == null) return
+        scope.launch {
+            imageBusy = true
+            try { imagePath = withContext(Dispatchers.IO) { ProductImageStorage.saveBitmap(context, bitmap) } }
+            catch (_: Exception) { imageError = "تعذر حفظ الصورة." }
+            finally { bitmap.recycle(); imageBusy = false }
+        }
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { saveCapturedBitmap(it) }
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            imageBusy = true
+            try { imagePath = withContext(Dispatchers.IO) { ProductImageStorage.saveUri(context, uri) } }
+            catch (_: Exception) { imageError = "تعذر قراءة الصورة." }
+            finally { imageBusy = false }
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -274,6 +307,21 @@ fun AddEditProductDialog(onDismiss: () -> Unit, onSave: (ProductEntity) -> Unit)
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item {
+                        Text("صورة الصنف", fontWeight = FontWeight.Bold)
+                        if (imagePath != null) AsyncImage(model = File(imagePath!!), contentDescription = "معاينة صورة الصنف", modifier = Modifier.fillMaxWidth().height(150.dp))
+                        else Surface(Modifier.fillMaxWidth().height(90.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.AddAPhoto, contentDescription = null, modifier = Modifier.size(34.dp)) }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { cameraLauncher.launch(null) }, enabled = !imageBusy, modifier = Modifier.weight(1f)) { Icon(Icons.Default.PhotoCamera, null); Text("التقاط") }
+                            OutlinedButton(onClick = { galleryLauncher.launch("image/*") }, enabled = !imageBusy, modifier = Modifier.weight(1f)) { Icon(Icons.Default.PhotoLibrary, null); Text("المعرض") }
+                        }
+                        if (imagePath != null) TextButton(onClick = { imagePath = null }) { Text("إزالة الصورة") }
+                        if (imageBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        imageError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        Text("تُضغط الصورة وتُحفظ داخل بيانات التطبيق، ولا تزيد حجم APK.", style = MaterialTheme.typography.bodySmall)
+                    }
                     item { OutlinedTextField(value = tradeNameAr, onValueChange = { tradeNameAr = it }, label = { Text("الاسم التجاري بالعربية") }, modifier = Modifier.fillMaxWidth()) }
                     item { OutlinedTextField(value = tradeNameEn, onValueChange = { tradeNameEn = it }, label = { Text("الاسم التجاري بالإنجليزية") }, modifier = Modifier.fillMaxWidth()) }
                     item { OutlinedTextField(value = scientificNameEn, onValueChange = { scientificNameEn = it }, label = { Text("الاسم العلمي (English)") }, modifier = Modifier.fillMaxWidth()) }
@@ -292,6 +340,7 @@ fun AddEditProductDialog(onDismiss: () -> Unit, onSave: (ProductEntity) -> Unit)
                 if (tradeNameEn.isNotBlank() || tradeNameAr.isNotBlank()) {
                     onSave(
                         ProductEntity(
+                            imageUri = imagePath,
                             tradeNameAr = tradeNameAr,
                             tradeNameEn = tradeNameEn,
                             scientificNameAr = scientificNameAr,
@@ -331,14 +380,23 @@ fun ProductDetailDialog(product: ProductEntity, viewModel: MainViewModel, onDism
         title = { Text(product.tradeNameAr.ifBlank { product.tradeNameEn }, fontWeight = FontWeight.Bold) },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("الاسم العلمي: ${product.scientificNameEn}")
+                if (!product.imageUri.isNullOrBlank()) {
+                    AsyncImage(model = File(product.imageUri), contentDescription = "صورة الصنف", modifier = Modifier.fillMaxWidth().height(180.dp))
+                }
+                Text("الاسم التجاري: ${product.tradeNameEn}")
+                Text("الاسم العلمي: ${product.scientificNameEn} / ${product.scientificNameAr}")
                 Text("التركيز والشكل: ${product.strength} - ${product.dosageForm}")
                 Text("المصنع: ${product.manufacturer} (${product.countryOfOrigin})")
                 Text("التصنيف: ${product.category}")
+                Text("حجم العبوة: ${product.packSize} | الوحدة: ${product.unit}")
+                Text("بلد المنشأ: ${product.countryOfOrigin}")
+                Text("العلامة التجارية: ${product.brandName}")
+                Text("رقم التسجيل: ${product.registrationNo}")
                 Text("شهادات الجودة: ${product.qualityCertificates}")
+                Text("الوصف: ${product.description}")
                 Divider()
                 Text("عروض الأسعار المتاحة (${offers.size}):", fontWeight = FontWeight.Bold)
                 if (offers.isEmpty()) {
@@ -351,8 +409,9 @@ fun ProductDetailDialog(product: ProductEntity, viewModel: MainViewModel, onDism
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("إغلاق")
+            TextButton(onClick = { ProductImageStorage.share(LocalContext.current, product) }) {
+                Icon(Icons.Default.Share, contentDescription = null)
+                Text("مشاركة الصنف")
             }
         },
         dismissButton = {
