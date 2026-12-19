@@ -9,7 +9,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.entity.ProductEntity
 import com.example.viewmodel.MainViewModel
 import com.example.viewmodel.MatchStatus
+import com.example.ui.security.EditAccess
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,7 +45,7 @@ fun ProductsScreen(viewModel: MainViewModel) {
 
     var selectedCategory by remember { mutableStateOf("الكل") }
     val categories = listOf("الكل", "Antibiotics", "Analgesics", "Medical Consumables", "I.V. Fluids", "Gastrointestinal", "Cardiovascular", "Vitamins & Supplements")
-    val countries = listOf("الكل", "الهند", "الصين", "تركيا", "مصر", "الأردن", "غير محدد")
+    val countries = remember(products) { listOf("الكل") + products.map { it.countryOfOrigin.trim() }.filter { it.isNotBlank() }.distinct().sorted() }
 
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedProductForDetail by remember { mutableStateOf<ProductEntity?>(null) }
@@ -155,7 +161,9 @@ fun ProductsScreen(viewModel: MainViewModel) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { selectedProductForDetail = product },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.9f)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
@@ -287,35 +295,36 @@ fun AddEditProductDialog(onDismiss: () -> Unit, onSave: (ProductEntity) -> Unit)
         }
     }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { saveCapturedBitmap(it) }
-    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             imageBusy = true
             try { imagePath = withContext(Dispatchers.IO) { ProductImageStorage.saveUri(context, uri) } }
-            catch (_: Exception) { imageError = "تعذر قراءة الصورة." }
+            catch (e: Exception) { imageError = "تعذر قراءة الصورة: ${e.localizedMessage ?: "صيغة غير مدعومة"}" }
             finally { imageBusy = false }
         }
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         title = { Text("إضافة صنف طبي جديد", fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(400.dp),
+                    .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.72f).dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.62f).dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     item {
                         Text("صورة الصنف", fontWeight = FontWeight.Bold)
-                        if (imagePath != null) AsyncImage(model = File(imagePath!!), contentDescription = "معاينة صورة الصنف", modifier = Modifier.fillMaxWidth().height(150.dp))
+                        if (imagePath != null) AsyncImage(model = File(imagePath!!), contentDescription = "معاينة صورة الصنف", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().height(190.dp))
                         else Surface(Modifier.fillMaxWidth().height(90.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                             Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.AddAPhoto, contentDescription = null, modifier = Modifier.size(34.dp)) }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { cameraLauncher.launch(null) }, enabled = !imageBusy, modifier = Modifier.weight(1f)) { Icon(Icons.Default.PhotoCamera, null); Text("التقاط") }
-                            OutlinedButton(onClick = { galleryLauncher.launch("image/*") }, enabled = !imageBusy, modifier = Modifier.weight(1f)) { Icon(Icons.Default.PhotoLibrary, null); Text("المعرض") }
+                            OutlinedButton(onClick = { galleryLauncher.launch(arrayOf("image/*")) }, enabled = !imageBusy, modifier = Modifier.weight(1f)) { Icon(Icons.Default.PhotoLibrary, null); Text("المعرض") }
                         }
                         if (imagePath != null) TextButton(onClick = { imagePath = null }) { Text("إزالة الصورة") }
                         if (imageBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
