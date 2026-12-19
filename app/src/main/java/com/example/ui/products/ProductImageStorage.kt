@@ -114,6 +114,12 @@ object ProductImageStorage {
         )
     }
 
+    fun createCameraCaptureUri(context: Context): Uri {
+        val directory = File(context.cacheDir, "camera_captures").apply { if (!exists() && !mkdirs()) error("تعذر إنشاء مجلد الكاميرا") }
+        val capture = File(directory, "capture_${UUID.randomUUID()}.jpg")
+        return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", capture)
+    }
+
     fun shareImage(context: Context, product: ProductEntity) {
         val source = product.imageUri?.let(::File)?.takeIf { it.isFile } ?: return
         val directory = File(context.cacheDir, "shared_products").apply { mkdirs() }
