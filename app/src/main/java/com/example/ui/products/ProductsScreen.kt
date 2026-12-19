@@ -374,6 +374,8 @@ fun AddEditProductDialog(onDismiss: () -> Unit, onSave: (ProductEntity) -> Unit)
 @Composable
 fun ProductDetailDialog(product: ProductEntity, viewModel: MainViewModel, onDismiss: () -> Unit, onDelete: () -> Unit) {
     val offers by viewModel.getOffersForProduct(product.id).collectAsState(initial = emptyList())
+    val suppliers by viewModel.suppliers.collectAsState()
+    val supplierNames = remember(suppliers) { suppliers.associate { it.id to (it.nameAr.ifBlank { it.nameEn }) } }
     var showExportDialog by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -423,7 +425,7 @@ fun ProductDetailDialog(product: ProductEntity, viewModel: MainViewModel, onDism
         }
     )
     if (showExportDialog) {
-        ProductExportDialog(product, offers, onDismiss = { showExportDialog = false })
+        ProductExportDialog(product, offers, supplierNames, onDismiss = { showExportDialog = false })
     }
 }
 
@@ -431,6 +433,7 @@ fun ProductDetailDialog(product: ProductEntity, viewModel: MainViewModel, onDism
 fun ProductExportDialog(
     product: ProductEntity,
     offers: List<com.example.data.entity.PriceOfferEntity>,
+    supplierNames: Map<Long, String>,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -508,7 +511,7 @@ fun ProductExportDialog(
                             val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                 type = "text/plain"
                                 putExtra(android.content.Intent.EXTRA_SUBJECT, "بيانات الصنف: ${product.tradeNameEn.ifBlank { product.tradeNameAr }}")
-                                putExtra(android.content.Intent.EXTRA_TEXT, ProductExportService.buildText(product, offers))
+                                putExtra(android.content.Intent.EXTRA_TEXT, ProductExportService.buildText(product, offers, supplierNames))
                             }
                             textShareLauncher.launch(android.content.Intent.createChooser(send, "مشاركة بيانات الصنف كنص"))
                         }
@@ -518,8 +521,8 @@ fun ProductExportDialog(
                             scope.launch {
                                 try {
                                     val file = withContext(Dispatchers.IO) {
-                                        if (selectedFormat == "pdf") ProductExportService.createPdf(context, product, offers)
-                                        else ProductExportService.createXlsx(context, product, offers)
+                                        if (selectedFormat == "pdf") ProductExportService.createPdf(context, product, offers, supplierNames)
+                                        else ProductExportService.createXlsx(context, product, offers, supplierNames)
                                     }
                                     val mime = if (selectedFormat == "pdf") "application/pdf"
                                     else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
