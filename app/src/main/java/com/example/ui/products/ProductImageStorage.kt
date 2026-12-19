@@ -55,54 +55,31 @@ object ProductImageStorage {
         )
     }
 
-    fun share(context: Context, product: ProductEntity, offers: List<PriceOfferEntity> = emptyList()) {
-        val details = buildString {
-            appendLine("بيانات الصنف الطبي")
-            appendLine("الاسم التجاري بالعربية: ${product.tradeNameAr}")
-            appendLine("Trade name: ${product.tradeNameEn}")
-            appendLine("الاسم العلمي بالعربية: ${product.scientificNameAr}")
-            appendLine("Scientific name: ${product.scientificNameEn}")
-            appendLine("التركيز: ${product.strength}")
-            appendLine("الشكل الصيدلاني: ${product.dosageForm}")
-            appendLine("حجم العبوة: ${product.packSize}")
-            appendLine("الوحدة: ${product.unit}")
-            appendLine("التصنيف: ${product.category}")
-            appendLine("الشركة المصنعة: ${product.manufacturer}")
-            appendLine("بلد المنشأ: ${product.countryOfOrigin}")
-            appendLine("العلامة التجارية: ${product.brandName}")
-            appendLine("رقم التسجيل: ${product.registrationNo}")
-            appendLine("شهادات الجودة: ${product.qualityCertificates}")
-            appendLine("الوصف: ${product.description}")
-            appendLine("الحد الأدنى للصلاحية المطلوبة (شهر): ${product.minRequiredShelfLifeMonths}")
-            product.productionDate?.let { appendLine("تاريخ الإنتاج: ${java.text.DateFormat.getDateInstance().format(java.util.Date(it))}") }
-            product.expiryDate?.let { appendLine("تاريخ الانتهاء: ${java.text.DateFormat.getDateInstance().format(java.util.Date(it))}") }
-            appendLine("عروض الأسعار:")
-            if (offers.isEmpty()) appendLine("لا توجد عروض مسجلة")
-            offers.forEachIndexed { index, offer ->
-                appendLine("${index + 1}) السعر: ${offer.price} ${offer.currency} | الكمية: ${offer.availableQty} | مدة التوريد: ${offer.supplyDurationDays} يوم | المورد رقم: ${offer.supplierId}")
-                appendLine("شروط الدفع: ${offer.paymentTerms} | المنشأ: ${offer.countryOfOrigin} | المصنع: ${offer.manufacturer} | ملاحظات: ${offer.notes}")
-            }
-            appendLine("تمت المشاركة من تطبيق نهبل فارما")
+    fun shareImage(context: Context, product: ProductEntity) {
+        val source = product.imageUri?.let(::File)?.takeIf { it.isFile } ?: return
+        val directory = File(context.cacheDir, "shared_products").apply { mkdirs() }
+        val copy = File(directory, "product_${product.id}.jpg")
+        source.copyTo(copy, overwrite = true)
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", copy)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "image/jpeg"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TITLE, product.tradeNameEn.ifBlank { product.tradeNameAr })
+            clipData = ClipData.newUri(context.contentResolver, "صورة الصنف", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
+        context.startActivity(Intent.createChooser(send, "مشاركة صورة الصنف"))
+    }
 
-        val image = product.imageUri?.let(::File)?.takeIf { it.isFile }
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            putExtra(Intent.EXTRA_TEXT, details)
-            if (image != null) {
-                val shareDirectory = File(context.cacheDir, "shared_products").apply { mkdirs() }
-                val shareFile = File(shareDirectory, "product_${product.id}.jpg")
-                image.copyTo(shareFile, overwrite = true)
-                val contentUri = FileProvider.getUriForFile(
-                    context, "${context.packageName}.fileprovider", shareFile
-                )
-                type = "image/jpeg"
-                putExtra(Intent.EXTRA_STREAM, contentUri)
-                clipData = ClipData.newUri(context.contentResolver, "صورة الصنف", contentUri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } else {
-                type = "text/plain"
-            }
+    fun shareExportFile(context: Context, file: File, mimeType: String, title: String) {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TITLE, file.name)
+            clipData = ClipData.newUri(context.contentResolver, file.name, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, "مشاركة بيانات الصنف"))
+        context.startActivity(Intent.createChooser(send, title))
     }
 }
