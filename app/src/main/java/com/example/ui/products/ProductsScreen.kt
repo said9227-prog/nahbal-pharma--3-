@@ -42,12 +42,13 @@ import com.example.ui.security.EditAccess
 @Composable
 fun ProductsScreen(viewModel: MainViewModel) {
     val products by viewModel.products.collectAsState()
+    val allProducts by viewModel.allProducts.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val countryFilter by viewModel.countryFilter.collectAsState()
 
     var selectedCategory by remember { mutableStateOf("الكل") }
     val categories = listOf("الكل", "Antibiotics", "Analgesics", "Medical Consumables", "I.V. Fluids", "Gastrointestinal", "Cardiovascular", "Vitamins & Supplements")
-    val countries = remember(products) { listOf("الكل") + products.map { it.countryOfOrigin.trim() }.filter { it.isNotBlank() }.distinct().sorted() }
+    val countries = remember(allProducts) { listOf("الكل") + allProducts.map { it.countryOfOrigin.trim() }.filter { it.isNotBlank() }.distinct().sorted() }
 
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedProductForDetail by remember { mutableStateOf<ProductEntity?>(null) }
