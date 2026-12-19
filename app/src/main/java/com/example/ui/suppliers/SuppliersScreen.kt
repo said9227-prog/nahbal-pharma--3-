@@ -1,5 +1,7 @@
 package com.example.ui.suppliers
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -16,6 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import com.example.ui.security.EditAccess
+import com.example.ui.security.EditPasswordDialog
 import com.example.data.entity.SupplierEntity
 import com.example.viewmodel.MainViewModel
 
@@ -25,6 +30,10 @@ fun SuppliersScreen(viewModel: MainViewModel) {
     val suppliers by viewModel.suppliers.collectAsState()
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedSupplier by remember { mutableStateOf<SupplierEntity?>(null) }
+    var supplierToEdit by remember { mutableStateOf<SupplierEntity?>(null) }
+    var showEditPassword by remember { mutableStateOf(false) }
+    var editUnlocked by remember { mutableStateOf(false) }
+    val settings by viewModel.settings.collectAsState()
 
     Scaffold(
         topBar = {
@@ -137,25 +146,38 @@ fun SuppliersScreen(viewModel: MainViewModel) {
             onDelete = {
                 viewModel.deleteSupplier(supplier)
                 selectedSupplier = null
+            },
+            onEdit = {
+                supplierToEdit = supplier
+                selectedSupplier = null
+                if (EditAccess.isConfigured(settings)) editUnlocked = true else showEditPassword = true
             }
         )
+    }
+    if (showEditPassword) {
+        EditPasswordDialog(settings = settings, onDismiss = { showEditPassword = false; supplierToEdit = null },
+            onGranted = { showEditPassword = false; editUnlocked = true })
+    }
+    supplierToEdit?.takeIf { editUnlocked }?.let { target ->
+        AddSupplierDialog(initialSupplier = target, onDismiss = { supplierToEdit = null; editUnlocked = false },
+            onSave = { viewModel.updateSupplier(it); supplierToEdit = null; editUnlocked = false })
     }
 }
 
 @Composable
-fun AddSupplierDialog(onDismiss: () -> Unit, onSave: (SupplierEntity) -> Unit) {
-    var nameAr by remember { mutableStateOf("") }
-    var nameEn by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var whatsapp by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var address by remember { mutableStateOf("") }
-    var contactPerson by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
+fun AddSupplierDialog(initialSupplier: SupplierEntity? = null, onDismiss: () -> Unit, onSave: (SupplierEntity) -> Unit) {
+    var nameAr by remember(initialSupplier) { mutableStateOf(initialSupplier?.nameAr ?: "") }
+    var nameEn by remember(initialSupplier) { mutableStateOf(initialSupplier?.nameEn ?: "") }
+    var phone by remember(initialSupplier) { mutableStateOf(initialSupplier?.phone ?: "") }
+    var whatsapp by remember(initialSupplier) { mutableStateOf(initialSupplier?.whatsapp ?: "") }
+    var email by remember(initialSupplier) { mutableStateOf(initialSupplier?.email ?: "") }
+    var address by remember(initialSupplier) { mutableStateOf(initialSupplier?.address ?: "") }
+    var contactPerson by remember(initialSupplier) { mutableStateOf(initialSupplier?.contactPerson ?: "") }
+    var notes by remember(initialSupplier) { mutableStateOf(initialSupplier?.notes ?: "") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("إضافة مورد جديد", fontWeight = FontWeight.Bold) },
+        title = { Text(if (initialSupplier == null) "إضافة مورد جديد" else "تعديل بيانات المورد", fontWeight = FontWeight.Bold) },
         text = {
             LazyColumn(
                 modifier = Modifier
@@ -177,20 +199,17 @@ fun AddSupplierDialog(onDismiss: () -> Unit, onSave: (SupplierEntity) -> Unit) {
             Button(onClick = {
                 if (nameAr.isNotBlank() || nameEn.isNotBlank()) {
                     onSave(
-                        SupplierEntity(
-                            nameAr = nameAr,
-                            nameEn = nameEn,
-                            phone = phone,
-                            whatsapp = whatsapp,
-                            email = email,
-                            address = address,
-                            contactPerson = contactPerson,
-                            notes = notes
+                        (initialSupplier ?: SupplierEntity(
+                            nameAr = nameAr, nameEn = nameEn, phone = phone, whatsapp = whatsapp,
+                            email = email, address = address, contactPerson = contactPerson, notes = notes
+                        )).copy(
+                            nameAr = nameAr, nameEn = nameEn, phone = phone, whatsapp = whatsapp,
+                            email = email, address = address, contactPerson = contactPerson, notes = notes
                         )
                     )
                 }
             }) {
-                Text("حفظ")
+                Text(if (initialSupplier == null) "حفظ المورد" else "حفظ التعديلات")
             }
         },
         dismissButton = {
@@ -202,7 +221,10 @@ fun AddSupplierDialog(onDismiss: () -> Unit, onSave: (SupplierEntity) -> Unit) {
 }
 
 @Composable
-fun SupplierDetailDialog(supplier: SupplierEntity, onDismiss: () -> Unit, onDelete: () -> Unit) {
+fun SupplierDetailDialog(supplier: SupplierEntity, onDismiss: () -> Unit, onDelete: () -> Unit, onEdit: () -> Unit) {
+    val context = LocalContext.current
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    val whatsappNumber = supplier.whatsapp.filter { it.isDigit() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(supplier.nameAr, fontWeight = FontWeight.Bold) },
@@ -223,14 +245,25 @@ fun SupplierDetailDialog(supplier: SupplierEntity, onDismiss: () -> Unit, onDele
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("إغلاق")
+            Row {
+                TextButton(onClick = {
+                    if (whatsappNumber.isNotBlank()) {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/\${whatsappNumber}"))
+                        try { context.startActivity(intent) } catch (_: Exception) { }
+                    }
+                }, enabled = whatsappNumber.isNotBlank()) { Icon(Icons.Default.Chat, null); Text("واتساب") }
+                TextButton(onClick = onEdit) { Icon(Icons.Default.Edit, null); Text("تعديل") }
+                TextButton(onClick = onDismiss) { Text("إغلاق") }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                Text("حذف المورد")
-            }
+            TextButton(onClick = { showDeleteConfirm = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("حذف المورد") }
         }
     )
+    if (showDeleteConfirm) {
+        AlertDialog(onDismissRequest = { showDeleteConfirm = false }, title = { Text("تأكيد حذف المورد") },
+            text = { Text("هل تريد حذف المورد \${supplier.nameAr}؟ لا يمكن التراجع عن هذه العملية.") },
+            confirmButton = { TextButton(onClick = { showDeleteConfirm = false; onDelete() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("نعم، احذف") } },
+            dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("إلغاء") } })
+    }
 }
