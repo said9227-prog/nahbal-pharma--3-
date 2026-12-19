@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.core.content.FileProvider
 import com.example.data.entity.ProductEntity
+import com.example.data.entity.PriceOfferEntity
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
@@ -54,7 +55,7 @@ object ProductImageStorage {
         )
     }
 
-    fun share(context: Context, product: ProductEntity) {
+    fun share(context: Context, product: ProductEntity, offers: List<PriceOfferEntity> = emptyList()) {
         val details = buildString {
             appendLine("بيانات الصنف الطبي")
             appendLine("الاسم التجاري بالعربية: ${product.tradeNameAr}")
@@ -75,6 +76,12 @@ object ProductImageStorage {
             appendLine("الحد الأدنى للصلاحية المطلوبة (شهر): ${product.minRequiredShelfLifeMonths}")
             product.productionDate?.let { appendLine("تاريخ الإنتاج: ${java.text.DateFormat.getDateInstance().format(java.util.Date(it))}") }
             product.expiryDate?.let { appendLine("تاريخ الانتهاء: ${java.text.DateFormat.getDateInstance().format(java.util.Date(it))}") }
+            appendLine("عروض الأسعار:")
+            if (offers.isEmpty()) appendLine("لا توجد عروض مسجلة")
+            offers.forEachIndexed { index, offer ->
+                appendLine("${index + 1}) السعر: ${offer.price} ${offer.currency} | الكمية: ${offer.availableQty} | مدة التوريد: ${offer.supplyDurationDays} يوم | المورد رقم: ${offer.supplierId}")
+                appendLine("شروط الدفع: ${offer.paymentTerms} | المنشأ: ${offer.countryOfOrigin} | المصنع: ${offer.manufacturer} | ملاحظات: ${offer.notes}")
+            }
             appendLine("تمت المشاركة من تطبيق نهبل فارما")
         }
 
