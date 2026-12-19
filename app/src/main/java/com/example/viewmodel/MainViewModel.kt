@@ -37,6 +37,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _countryFilter = MutableStateFlow("الكل")
     val countryFilter: StateFlow<String> = _countryFilter.asStateFlow()
 
+    val allProducts: StateFlow<List<ProductEntity>> = repository.allProducts
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val products: StateFlow<List<ProductEntity>> = combine(_searchQuery, _countryFilter) { query, country ->
         Pair(query, country)
     }
