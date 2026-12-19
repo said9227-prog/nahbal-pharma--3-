@@ -1,6 +1,6 @@
 package com.example.ui.products
 
-import android.graphics.Bitmap
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import coil.compose.AsyncImage
@@ -303,16 +303,17 @@ fun AddEditProductDialog(initialProduct: ProductEntity? = null, existingCountrie
     var imageBusy by remember { mutableStateOf(false) }
     var imageError by remember { mutableStateOf<String?>(null) }
 
-    fun saveCapturedBitmap(bitmap: Bitmap?) {
-        if (bitmap == null) return
-        scope.launch {
+    var cameraUri by remember { mutableStateOf<Uri?>(null) }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        val capturedUri = cameraUri
+        if (success && capturedUri != null) scope.launch {
             imageBusy = true
-            try { imagePath = withContext(Dispatchers.IO) { ProductImageStorage.saveBitmap(context, bitmap) } }
-            catch (_: Exception) { imageError = "تعذر حفظ الصورة." }
-            finally { bitmap.recycle(); imageBusy = false }
+            imageError = null
+            try { imagePath = withContext(Dispatchers.IO) { ProductImageStorage.saveUri(context, capturedUri) } }
+            catch (e: Exception) { imageError = "تعذر حفظ صورة الكاميرا: ${e.localizedMessage ?: "خطأ غير معروف"}" }
+            finally { imageBusy = false }
         }
     }
-    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { saveCapturedBitmap(it) }
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             imageBusy = true
@@ -341,7 +342,7 @@ fun AddEditProductDialog(initialProduct: ProductEntity? = null, existingCountrie
                             Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.AddAPhoto, contentDescription = null, modifier = Modifier.size(34.dp)) }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { cameraLauncher.launch(null) }, enabled = !imageBusy, modifier = Modifier.weight(1f)) { Icon(Icons.Default.PhotoCamera, null); Text("التقاط") }
+                            OutlinedButton(onClick = { try { cameraUri = ProductImageStorage.createCameraCaptureUri(context); cameraLauncher.launch(cameraUri) } catch (e: Exception) { imageError = "تعذر فتح الكاميرا: ${e.localizedMessage}" } }, enabled = !imageBusy, modifier = Modifier.weight(1f)) { Icon(Icons.Default.PhotoCamera, null); Text("التقاط") }
                             OutlinedButton(onClick = { galleryLauncher.launch(arrayOf("image/*")) }, enabled = !imageBusy, modifier = Modifier.weight(1f)) { Icon(Icons.Default.PhotoLibrary, null); Text("المعرض") }
                         }
                         if (imagePath != null) TextButton(onClick = { imagePath = null }) { Text("إزالة الصورة") }
