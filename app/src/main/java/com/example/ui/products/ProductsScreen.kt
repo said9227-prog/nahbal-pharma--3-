@@ -410,7 +410,7 @@ fun ProductDetailDialog(product: ProductEntity, viewModel: MainViewModel, onDism
             }
         },
         confirmButton = {
-            TextButton(onClick = { ProductImageStorage.share(context, product) }) {
+            TextButton(onClick = { ProductImageStorage.share(context, product, offers) }) {
                 Icon(Icons.Default.Share, contentDescription = null)
                 Text("مشاركة الصنف")
             }
