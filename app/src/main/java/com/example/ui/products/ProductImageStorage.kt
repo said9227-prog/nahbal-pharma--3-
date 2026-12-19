@@ -5,42 +5,101 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
+import android.os.Build
 import androidx.core.content.FileProvider
 import com.example.data.entity.ProductEntity
-import com.example.data.entity.PriceOfferEntity
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
 
 object ProductImageStorage {
-    private const val MAX_EDGE = 1200
-    private const val JPEG_QUALITY = 78
+    private const val MAX_EDGE = 2048
+    private const val JPEG_QUALITY = 90
 
     fun saveBitmap(context: Context, source: Bitmap): String {
-        val scaled = scaleDown(source)
-        val directory = File(context.filesDir, "product_images").apply { mkdirs() }
+        val oriented = scaleDown(source)
+        val directory = File(context.filesDir, "product_images").apply { if (!exists() && !mkdirs()) error("تعذر إنشاء مجلد الصور") }
         val destination = File(directory, "${UUID.randomUUID()}.jpg")
         FileOutputStream(destination).use { output ->
-            scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
+            check(oriented.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)) { "تعذر ضغط الصورة" }
+            output.flush()
         }
-        if (scaled !== source) scaled.recycle()
+        if (oriented !== source) oriented.recycle()
         return destination.absolutePath
     }
 
-    fun saveUri(context: Context, uri: Uri): String? {
+    /**
+     * Copies the selected document into app-private storage immediately. This avoids depending
+     * on temporary gallery URI grants after the picker closes and works with document providers.
+     */
+    fun saveUri(context: Context, uri: Uri): String {
+        val bitmap = if (Build.VERSION.SDK_INT >= 28) {
+            val source = android.graphics.ImageDecoder.createSource(context.contentResolver, uri)
+            android.graphics.ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                decoder.isMutableRequired = false
+                val edge = maxOf(info.size.width, info.size.height)
+                if (edge > MAX_EDGE) {
+                    val ratio = MAX_EDGE.toFloat() / edge
+                    decoder.setTargetSize(
+                        (info.size.width * ratio).toInt().coerceAtLeast(1),
+                        (info.size.height * ratio).toInt().coerceAtLeast(1)
+                    )
+                }
+            }
+        } else {
+            decodeLegacy(context, uri)
+        }
+        return try {
+            saveBitmap(context, bitmap)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun decodeLegacy(context: Context, uri: Uri): Bitmap {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            ?: error("تعذر فتح الصورة المختارة")
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "صيغة الصورة غير مدعومة أو الملف تالف" }
 
         var sample = 1
-        while (bounds.outWidth / sample > MAX_EDGE * 2 || bounds.outHeight / sample > MAX_EDGE * 2) {
-            sample *= 2
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > MAX_EDGE * 2) sample *= 2
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
         }
-        val options = BitmapFactory.Options().apply { inSampleSize = sample }
-        val bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) } ?: return null
-        return try { saveBitmap(context, bitmap) } finally { bitmap.recycle() }
+        val decoded = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            ?: error("لم يتمكن النظام من فك ترميز الصورة")
+        val orientation = try {
+            resolver.openInputStream(uri)?.use { ExifInterface(it).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
+            ) } ?: ExifInterface.ORIENTATION_NORMAL
+        } catch (_: Exception) { ExifInterface.ORIENTATION_NORMAL }
+
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> { matrix.postScale(-1f, 1f); matrix.postRotate(90f) }
+            ExifInterface.ORIENTATION_TRANSVERSE -> { matrix.postScale(-1f, 1f); matrix.postRotate(270f) }
+        }
+        if (matrix.isIdentity) return decoded
+        return try {
+            Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true).also {
+                if (it !== decoded) decoded.recycle()
+            }
+        } catch (e: Exception) {
+            decoded.recycle()
+            throw e
+        }
     }
 
     private fun scaleDown(source: Bitmap): Bitmap {
