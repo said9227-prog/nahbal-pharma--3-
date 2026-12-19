@@ -186,6 +186,7 @@ fun TenderDetailDialog(tender: TenderProjectEntity, viewModel: MainViewModel, on
     val products by viewModel.products.collectAsState()
 
     var showAddItemDialog by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -253,11 +254,18 @@ fun TenderDetailDialog(tender: TenderProjectEntity, viewModel: MainViewModel, on
             }
         },
         dismissButton = {
-            TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+            TextButton(onClick = { showDeleteConfirm = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                 Text("حذف المناقصة")
             }
         }
     )
+
+    if (showDeleteConfirm) {
+        AlertDialog(onDismissRequest = { showDeleteConfirm = false }, title = { Text("تأكيد حذف المناقصة") },
+            text = { Text("هل تريد حذف هذه المناقصة؟ لا يمكن التراجع عن العملية.") },
+            confirmButton = { TextButton(onClick = { showDeleteConfirm = false; onDelete() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("نعم، احذف") } },
+            dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("إلغاء") } })
+    }
 
     if (showAddItemDialog) {
         AddTenderItemDialog(
