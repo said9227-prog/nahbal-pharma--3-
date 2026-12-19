@@ -249,6 +249,11 @@ fun ProductsScreen(viewModel: MainViewModel) {
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                                 )
                             }
+                            Text(
+                                text = if (!product.imageUri.isNullOrBlank() && File(product.imageUri).isFile) "✓ توجد صورة للصنف" else "لا توجد صورة للصنف",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (!product.imageUri.isNullOrBlank() && File(product.imageUri).isFile) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
