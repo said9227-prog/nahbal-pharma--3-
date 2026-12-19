@@ -23,6 +23,7 @@ fun AiProviderSettingsScreen(viewModel: MainViewModel) {
     val providers by viewModel.aiProviders.collectAsState(initial = emptyList())
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedProviderForEdit by remember { mutableStateOf<AiProviderEntity?>(null) }
+    var providerToDelete by remember { mutableStateOf<AiProviderEntity?>(null) }
     val scope = rememberCoroutineScope()
 
     Scaffold(
@@ -117,11 +118,7 @@ fun AiProviderSettingsScreen(viewModel: MainViewModel) {
                             TextButton(onClick = { selectedProviderForEdit = provider }) {
                                 Text("تعديل")
                             }
-                            IconButton(onClick = {
-                                scope.launch {
-                                    viewModel.deleteAiProvider(provider)
-                                }
-                            }) {
+                            IconButton(onClick = { providerToDelete = provider }) {
                                 Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
                             }
                         }
@@ -129,6 +126,14 @@ fun AiProviderSettingsScreen(viewModel: MainViewModel) {
                 }
             }
         }
+    }
+
+    providerToDelete?.let { target ->
+        AlertDialog(onDismissRequest = { providerToDelete = null },
+            title = { Text("تأكيد حذف مزود الذكاء الاصطناعي") },
+            text = { Text("هل تريد حذف المزود ${target.name}؟") },
+            confirmButton = { TextButton(onClick = { scope.launch { viewModel.deleteAiProvider(target); providerToDelete = null } }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("نعم، احذف") } },
+            dismissButton = { TextButton(onClick = { providerToDelete = null }) { Text("إلغاء") } })
     }
 
     if (showAddDialog) {
