@@ -20,8 +20,8 @@ object EditAccess {
             settings.any { it.key == SALT_KEY && it.value.isNotBlank() }
 
     fun verify(password: String, settings: List<AppSettingEntity>): Boolean {
-        val hash = settings.firstOrNull { it.key == HASH_KEY }?.value ?: return false
+        val storedHash = settings.firstOrNull { it.key == HASH_KEY }?.value ?: return false
         val salt = settings.firstOrNull { it.key == SALT_KEY }?.value ?: return false
-        return MessageDigest.isEqual(hash.toByteArray(), hash(password, salt).toByteArray())
+        return MessageDigest.isEqual(storedHash.toByteArray(), hash(password, salt).toByteArray())
     }
 }
