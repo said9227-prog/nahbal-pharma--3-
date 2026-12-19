@@ -1,0 +1,364 @@
+package com.example.ui.products
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.data.entity.ProductEntity
+import com.example.viewmodel.MainViewModel
+import com.example.viewmodel.MatchStatus
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProductsScreen(viewModel: MainViewModel) {
+    val products by viewModel.products.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsState()
+    val countryFilter by viewModel.countryFilter.collectAsState()
+
+    var selectedCategory by remember { mutableStateOf("الكل") }
+    val categories = listOf("الكل", "Antibiotics", "Analgesics", "Medical Consumables", "I.V. Fluids", "Gastrointestinal", "Cardiovascular", "Vitamins & Supplements")
+    val countries = listOf("الكل", "الهند", "الصين", "تركيا", "مصر", "الأردن", "غير محدد")
+
+    var showAddDialog by remember { mutableStateOf(false) }
+    var selectedProductForDetail by remember { mutableStateOf<ProductEntity?>(null) }
+
+    val filteredProducts = if (selectedCategory == "الكل") {
+        products
+    } else {
+        products.filter { it.category.contains(selectedCategory, ignoreCase = true) }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("إدارة الأصناف الطبية", fontWeight = FontWeight.Bold) },
+                actions = {
+                    IconButton(onClick = { showAddDialog = true }) {
+                        Icon(Icons.Default.Add, contentDescription = "Add Product")
+                    }
+                }
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = { showAddDialog = true }) {
+                Icon(Icons.Default.Add, contentDescription = "Add Product")
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            // Search Bar
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { viewModel.setSearchQuery(it) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                placeholder = { Text("بحث عن صنف، اسم علمي، تركيز، شركة...") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { viewModel.setSearchQuery("") }) {
+                            Icon(Icons.Default.Clear, contentDescription = "Clear")
+                        }
+                    }
+                },
+                shape = RoundedCornerShape(12.dp),
+                singleLine = true
+            )
+
+            // Country of Origin Search Lens Filter Bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Public, contentDescription = "Country Lens", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("عدسة المنشأ:", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+            }
+            LazyRow(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(countries) { country ->
+                    FilterChip(
+                        selected = countryFilter == country,
+                        onClick = { viewModel.setCountryFilter(country) },
+                        label = { Text(country) }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Category Filter Chips
+            LazyRow(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(categories) { category ->
+                    FilterChip(
+                        selected = selectedCategory == category,
+                        onClick = { selectedCategory = category },
+                        label = { Text(category) }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Products List
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = 80.dp)
+            ) {
+                items(filteredProducts) { product ->
+                    val shelfLife = viewModel.calculateShelfLifeStatus(product.expiryDate, product.minRequiredShelfLifeMonths)
+                    val statusColor = when (shelfLife.first) {
+                        MatchStatus.GREEN -> MaterialTheme.colorScheme.primary
+                        MatchStatus.YELLOW -> MaterialTheme.colorScheme.tertiary
+                        MatchStatus.RED -> MaterialTheme.colorScheme.error
+                    }
+
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selectedProductForDetail = product },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = product.tradeNameAr.ifBlank { product.tradeNameEn },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = statusColor.copy(alpha = 0.15f)
+                                ) {
+                                    Text(
+                                        text = product.category,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = statusColor,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "الاسم العلمي: ${product.scientificNameEn} (${product.scientificNameAr})",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "التركيز: ${product.strength} | الشكل: ${product.dosageForm}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                )
+                                Text(
+                                    text = "المنشأ: ${product.countryOfOrigin}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = shelfLife.second,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = statusColor
+                                )
+                                Text(
+                                    text = "العبوة: ${product.packSize} (${product.unit})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAddDialog) {
+        AddEditProductDialog(
+            onDismiss = { showAddDialog = false },
+            onSave = { product ->
+                viewModel.addProduct(product)
+                showAddDialog = false
+            }
+        )
+    }
+
+    selectedProductForDetail?.let { product ->
+        ProductDetailDialog(
+            product = product,
+            viewModel = viewModel,
+            onDismiss = { selectedProductForDetail = null },
+            onDelete = {
+                viewModel.deleteProduct(product)
+                selectedProductForDetail = null
+            }
+        )
+    }
+}
+
+@Composable
+fun AddEditProductDialog(onDismiss: () -> Unit, onSave: (ProductEntity) -> Unit) {
+    var tradeNameAr by remember { mutableStateOf("") }
+    var tradeNameEn by remember { mutableStateOf("") }
+    var scientificNameAr by remember { mutableStateOf("") }
+    var scientificNameEn by remember { mutableStateOf("") }
+    var strength by remember { mutableStateOf("") }
+    var dosageForm by remember { mutableStateOf("Vial") }
+    var packSize by remember { mutableStateOf("") }
+    var unit by remember { mutableStateOf("Box") }
+    var description by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("Antibiotics") }
+    var manufacturer by remember { mutableStateOf("") }
+    var countryOfOrigin by remember { mutableStateOf("الهند (India)") }
+    var brandName by remember { mutableStateOf("") }
+    var registrationNo by remember { mutableStateOf("") }
+    var qualityCertificates by remember { mutableStateOf("WHO-GMP") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("إضافة صنف طبي جديد", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(400.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item { OutlinedTextField(value = tradeNameAr, onValueChange = { tradeNameAr = it }, label = { Text("الاسم التجاري بالعربية") }, modifier = Modifier.fillMaxWidth()) }
+                    item { OutlinedTextField(value = tradeNameEn, onValueChange = { tradeNameEn = it }, label = { Text("الاسم التجاري بالإنجليزية") }, modifier = Modifier.fillMaxWidth()) }
+                    item { OutlinedTextField(value = scientificNameEn, onValueChange = { scientificNameEn = it }, label = { Text("الاسم العلمي (English)") }, modifier = Modifier.fillMaxWidth()) }
+                    item { OutlinedTextField(value = strength, onValueChange = { strength = it }, label = { Text("التركيز Strength (e.g. 1g)") }, modifier = Modifier.fillMaxWidth()) }
+                    item { OutlinedTextField(value = dosageForm, onValueChange = { dosageForm = it }, label = { Text("الشكل الصيدلاني (Vial / Tablet)") }, modifier = Modifier.fillMaxWidth()) }
+                    item { OutlinedTextField(value = packSize, onValueChange = { packSize = it }, label = { Text("حجم العبوة Pack Size") }, modifier = Modifier.fillMaxWidth()) }
+                    item { OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("وحدة القياس Unit (Box / Vial)") }, modifier = Modifier.fillMaxWidth()) }
+                    item { OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("التصنيف الطبي Category") }, modifier = Modifier.fillMaxWidth()) }
+                    item { OutlinedTextField(value = manufacturer, onValueChange = { manufacturer = it }, label = { Text("الشركة المصنعة Manufacturer") }, modifier = Modifier.fillMaxWidth()) }
+                    item { OutlinedTextField(value = countryOfOrigin, onValueChange = { countryOfOrigin = it }, label = { Text("بلد المنشأ Country of Origin") }, modifier = Modifier.fillMaxWidth()) }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                if (tradeNameEn.isNotBlank() || tradeNameAr.isNotBlank()) {
+                    onSave(
+                        ProductEntity(
+                            tradeNameAr = tradeNameAr,
+                            tradeNameEn = tradeNameEn,
+                            scientificNameAr = scientificNameAr,
+                            scientificNameEn = scientificNameEn,
+                            strength = strength,
+                            dosageForm = dosageForm,
+                            packSize = packSize,
+                            unit = unit,
+                            description = description,
+                            category = category,
+                            manufacturer = manufacturer,
+                            countryOfOrigin = countryOfOrigin,
+                            brandName = brandName,
+                            registrationNo = registrationNo,
+                            qualityCertificates = qualityCertificates
+                        )
+                    )
+                }
+            }) {
+                Text("حفظ")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("إلغاء")
+            }
+        }
+    )
+}
+
+@Composable
+fun ProductDetailDialog(product: ProductEntity, viewModel: MainViewModel, onDismiss: () -> Unit, onDelete: () -> Unit) {
+    val offers by viewModel.getOffersForProduct(product.id).collectAsState(initial = emptyList())
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(product.tradeNameAr.ifBlank { product.tradeNameEn }, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("الاسم العلمي: ${product.scientificNameEn}")
+                Text("التركيز والشكل: ${product.strength} - ${product.dosageForm}")
+                Text("المصنع: ${product.manufacturer} (${product.countryOfOrigin})")
+                Text("التصنيف: ${product.category}")
+                Text("شهادات الجودة: ${product.qualityCertificates}")
+                Divider()
+                Text("عروض الأسعار المتاحة (${offers.size}):", fontWeight = FontWeight.Bold)
+                if (offers.isEmpty()) {
+                    Text("لا توجد عروض أسعار مسجلة لهذا الصنف حالياً.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    offers.forEach { offer ->
+                        Text("• السعر: ${offer.price} ${offer.currency} | التوريد: ${offer.supplyDurationDays} يوم")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("إغلاق")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                Text("حذف الصنف")
+            }
+        }
+    )
+}
