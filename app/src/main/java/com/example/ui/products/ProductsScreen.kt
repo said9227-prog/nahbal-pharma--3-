@@ -16,6 +16,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -403,17 +405,22 @@ fun ProductDetailDialog(product: ProductEntity, viewModel: MainViewModel, onDism
     val suppliers by viewModel.suppliers.collectAsState()
     val supplierNames = remember(suppliers) { suppliers.associate { it.id to (it.nameAr.ifBlank { it.nameEn }) } }
     var showExportDialog by remember { mutableStateOf(false) }
+    var showImagePreview by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(product.tradeNameAr.ifBlank { product.tradeNameEn }, fontWeight = FontWeight.Bold) },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (!product.imageUri.isNullOrBlank()) {
-                    AsyncImage(model = File(product.imageUri), contentDescription = "صورة الصنف", modifier = Modifier.fillMaxWidth().height(180.dp))
+                if (!product.imageUri.isNullOrBlank() && File(product.imageUri).isFile) {
+                    AsyncImage(model = File(product.imageUri), contentDescription = "صورة الصنف - اضغط للتكبير", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(12.dp)).clickable { showImagePreview = true })
+                    Text("اضغط على الصورة لعرضها بالحجم الكامل", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                } else {
+                    Text("لا توجد صورة لهذا الصنف", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text("الاسم التجاري: ${product.tradeNameEn}")
                 Text("الاسم العلمي: ${product.scientificNameEn} / ${product.scientificNameAr}")
@@ -447,10 +454,27 @@ fun ProductDetailDialog(product: ProductEntity, viewModel: MainViewModel, onDism
         dismissButton = {
             Row {
                 TextButton(onClick = onEdit) { Icon(Icons.Default.Edit, null); Text("تعديل") }
-                TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("حذف الصنف") }
+                TextButton(onClick = { showDeleteConfirm = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("حذف الصنف") }
             }
         }
     )
+    if (showImagePreview && !product.imageUri.isNullOrBlank()) {
+        Dialog(onDismissRequest = { showImagePreview = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(Modifier.fillMaxWidth().fillMaxHeight(0.9f), shape = RoundedCornerShape(16.dp)) {
+                Box(Modifier.fillMaxSize()) {
+                    AsyncImage(model = File(product.imageUri), contentDescription = "صورة الصنف بالحجم الكامل", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(10.dp))
+                    IconButton(onClick = { showImagePreview = false }, modifier = Modifier.align(Alignment.TopEnd)) { Icon(Icons.Default.Close, "إغلاق") }
+                }
+            }
+        }
+    }
+    if (showDeleteConfirm) {
+        AlertDialog(onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("تأكيد حذف الصنف") },
+            text = { Text("هل أنت متأكد من حذف هذا الصنف؟ لا يمكن التراجع عن هذه العملية.") },
+            confirmButton = { TextButton(onClick = { showDeleteConfirm = false; onDelete() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("نعم، احذف") } },
+            dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("إلغاء") } })
+    }
     if (showExportDialog) {
         ProductExportDialog(product, offers, supplierNames, onDismiss = { showExportDialog = false })
     }
