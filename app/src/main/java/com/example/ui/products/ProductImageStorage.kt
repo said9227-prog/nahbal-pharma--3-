@@ -40,6 +40,7 @@ object ProductImageStorage {
             val source = android.graphics.ImageDecoder.createSource(context.contentResolver, uri)
             android.graphics.ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
                 decoder.isMutableRequired = false
+                decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
                 val edge = maxOf(info.size.width, info.size.height)
                 if (edge > MAX_EDGE) {
                     val ratio = MAX_EDGE.toFloat() / edge
