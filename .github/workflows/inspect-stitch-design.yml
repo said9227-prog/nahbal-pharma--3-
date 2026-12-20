@@ -31,3 +31,11 @@ jobs:
           done < <(find /tmp/stitch -type f \( -iname '*.html' -o -iname '*.css' -o -iname '*.js' -o -iname '*.json' -o -iname '*.md' -o -iname '*.xml' -o -iname '*.svg' \) | sort)
           echo '=== IMAGE ASSETS ==='
           find /tmp/stitch -type f | grep -Ei '\.(png|jpe?g|webp)$' | sort || true
+
+      - name: Upload extracted Stitch source for implementation
+        uses: actions/upload-artifact@v4
+        with:
+          name: stitch-source-extracted
+          path: /tmp/stitch/
+          if-no-files-found: error
+          retention-days: 7
