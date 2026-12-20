@@ -1,5 +1,7 @@
 package com.example.ui.products
 
+import com.example.ui.components.FullScreenAlertDialog
+
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -346,7 +348,7 @@ fun AddEditProductDialog(initialProduct: ProductEntity? = null, existingCountrie
         }
     }
 
-    AlertDialog(
+    FullScreenAlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
         title = { Text(if (initialProduct == null) "إضافة صنف طبي جديد" else "تعديل بيانات الصنف", fontWeight = FontWeight.Bold) },
@@ -434,7 +436,7 @@ fun ProductDetailDialog(product: ProductEntity, viewModel: MainViewModel, onDism
     var showImagePreview by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    FullScreenAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(product.tradeNameAr.ifBlank { product.tradeNameEn }, fontWeight = FontWeight.Bold) },
         text = {
@@ -495,7 +497,7 @@ fun ProductDetailDialog(product: ProductEntity, viewModel: MainViewModel, onDism
         }
     }
     if (showDeleteConfirm) {
-        AlertDialog(onDismissRequest = { showDeleteConfirm = false },
+        FullScreenAlertDialog(onDismissRequest = { showDeleteConfirm = false },
             title = { Text("تأكيد حذف الصنف") },
             text = { Text("هل أنت متأكد من حذف هذا الصنف؟ لا يمكن التراجع عن هذه العملية.") },
             confirmButton = { TextButton(onClick = { showDeleteConfirm = false; onDelete() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("نعم، احذف") } },
@@ -529,7 +531,7 @@ fun ProductExportDialog(
         if (hasImage) textShareReturned = true else onDismiss()
     }
 
-    AlertDialog(
+    FullScreenAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = {
             Text(
