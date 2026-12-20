@@ -181,7 +181,7 @@ fun AddEditAiProviderDialog(provider: AiProviderEntity?, onDismiss: () -> Unit, 
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(380.dp),
+                    .fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 item { OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Provider Name (اسم المزود)") }, modifier = Modifier.fillMaxWidth()) }
