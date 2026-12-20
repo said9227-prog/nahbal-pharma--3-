@@ -1,0 +1,33 @@
+name: Inspect Stitch design archive
+on:
+  push:
+    paths:
+      - 'stitch_nahbal_pharma_procurement_app.zip'
+      - '.github/workflows/inspect-stitch-design.yml'
+  workflow_dispatch:
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: List archive and inspect design source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f stitch_nahbal_pharma_procurement_app.zip
+          mkdir -p /tmp/stitch
+          unzip -q stitch_nahbal_pharma_procurement_app.zip -d /tmp/stitch
+          echo '=== ARCHIVE FILES ==='
+          find /tmp/stitch -type f -printf '%P %s bytes\n' | sort
+          echo '=== HTML / CSS / JS / JSON SOURCE PREVIEW ==='
+          while IFS= read -r f; do
+            echo "===== ${f#/tmp/stitch/} ====="
+            case "$f" in
+              *.html|*.css|*.js|*.json|*.md|*.xml|*.svg)
+                head -c 16000 "$f" || true
+                echo
+                ;;
+            esac
+          done < <(find /tmp/stitch -type f \( -iname '*.html' -o -iname '*.css' -o -iname '*.js' -o -iname '*.json' -o -iname '*.md' -o -iname '*.xml' -o -iname '*.svg' \) | sort)
+          echo '=== IMAGE ASSETS ==='
+          find /tmp/stitch -type f | grep -Ei '\.(png|jpe?g|webp)$' | sort || true
