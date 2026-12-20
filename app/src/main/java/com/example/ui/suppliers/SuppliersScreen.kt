@@ -1,5 +1,7 @@
 package com.example.ui.suppliers
 
+import com.example.ui.components.FullScreenAlertDialog
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -175,7 +177,7 @@ fun AddSupplierDialog(initialSupplier: SupplierEntity? = null, onDismiss: () -> 
     var contactPerson by remember(initialSupplier) { mutableStateOf(initialSupplier?.contactPerson ?: "") }
     var notes by remember(initialSupplier) { mutableStateOf(initialSupplier?.notes ?: "") }
 
-    AlertDialog(
+    FullScreenAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initialSupplier == null) "إضافة مورد جديد" else "تعديل بيانات المورد", fontWeight = FontWeight.Bold) },
         text = {
@@ -225,7 +227,7 @@ fun SupplierDetailDialog(supplier: SupplierEntity, onDismiss: () -> Unit, onDele
     val context = LocalContext.current
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val whatsappNumber = supplier.whatsapp.filter { it.isDigit() }
-    AlertDialog(
+    FullScreenAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(supplier.nameAr, fontWeight = FontWeight.Bold) },
         text = {
@@ -261,7 +263,7 @@ fun SupplierDetailDialog(supplier: SupplierEntity, onDismiss: () -> Unit, onDele
         }
     )
     if (showDeleteConfirm) {
-        AlertDialog(onDismissRequest = { showDeleteConfirm = false }, title = { Text("تأكيد حذف المورد") },
+        FullScreenAlertDialog(onDismissRequest = { showDeleteConfirm = false }, title = { Text("تأكيد حذف المورد") },
             text = { Text("هل تريد حذف المورد ${supplier.nameAr}؟ لا يمكن التراجع عن هذه العملية.") },
             confirmButton = { TextButton(onClick = { showDeleteConfirm = false; onDelete() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("نعم، احذف") } },
             dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("إلغاء") } })
