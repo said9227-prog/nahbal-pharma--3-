@@ -356,10 +356,10 @@ fun AddEditProductDialog(initialProduct: ProductEntity? = null, existingCountrie
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.72f).dp),
+                    .fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.62f).dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     item {
                         Text("صورة الصنف", fontWeight = FontWeight.Bold)
                         if (imagePath != null) AsyncImage(model = File(imagePath!!), contentDescription = "معاينة صورة الصنف", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().height(190.dp))
