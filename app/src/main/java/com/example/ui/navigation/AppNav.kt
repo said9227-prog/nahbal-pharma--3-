@@ -43,7 +43,7 @@ fun AppNav(viewModel: MainViewModel) {
         bottomBar = {
             NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp
+                tonalElevation = 0.dp
             ) {
                 val bottomItems = listOf(
                     Screen.Dashboard,
@@ -58,6 +58,13 @@ fun AppNav(viewModel: MainViewModel) {
                         icon = { Icon(screen.icon, contentDescription = screen.titleEn) },
                         label = { Text(screen.titleAr) },
                         selected = selected,
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
                         onClick = {
                             if (currentRoute != screen.route) {
                                 navController.navigate(screen.route) {
