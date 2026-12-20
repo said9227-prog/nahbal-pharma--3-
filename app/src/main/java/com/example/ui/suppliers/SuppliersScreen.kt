@@ -184,7 +184,7 @@ fun AddSupplierDialog(initialSupplier: SupplierEntity? = null, onDismiss: () -> 
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(350.dp),
+                    .fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 item { OutlinedTextField(value = nameAr, onValueChange = { nameAr = it }, label = { Text("اسم المورد بالعربية") }, modifier = Modifier.fillMaxWidth()) }
