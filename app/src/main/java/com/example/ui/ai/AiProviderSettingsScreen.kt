@@ -1,5 +1,7 @@
 package com.example.ui.ai
 
+import com.example.ui.components.FullScreenAlertDialog
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -129,7 +131,7 @@ fun AiProviderSettingsScreen(viewModel: MainViewModel) {
     }
 
     providerToDelete?.let { target ->
-        AlertDialog(onDismissRequest = { providerToDelete = null },
+        FullScreenAlertDialog(onDismissRequest = { providerToDelete = null },
             title = { Text("تأكيد حذف مزود الذكاء الاصطناعي") },
             text = { Text("هل تريد حذف المزود ${target.name}؟") },
             confirmButton = { TextButton(onClick = { scope.launch { viewModel.deleteAiProvider(target); providerToDelete = null } }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("نعم، احذف") } },
@@ -172,7 +174,7 @@ fun AddEditAiProviderDialog(provider: AiProviderEntity?, onDismiss: () -> Unit, 
     var temperature by remember { mutableStateOf(provider?.temperature?.toString() ?: "0.7") }
     var maxTokens by remember { mutableStateOf(provider?.maxTokens?.toString() ?: "1500") }
 
-    AlertDialog(
+    FullScreenAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (provider == null) "إضافة مزود ذكاء اصطناعي" else "تعديل مزود الذكاء الاصطناعي", fontWeight = FontWeight.Bold) },
         text = {
