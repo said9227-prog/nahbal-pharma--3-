@@ -1,4 +1,7 @@
 name: Inspect Stitch design archive
+permissions:
+  contents: write
+
 on:
   push:
     paths:
@@ -31,6 +34,28 @@ jobs:
           done < <(find /tmp/stitch -type f \( -iname '*.html' -o -iname '*.css' -o -iname '*.js' -o -iname '*.json' -o -iname '*.md' -o -iname '*.xml' -o -iname '*.svg' \) | sort)
           echo '=== IMAGE ASSETS ==='
           find /tmp/stitch -type f | grep -Ei '\.(png|jpe?g|webp)$' | sort || true
+
+      - name: Import complete extracted Stitch source into repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p stitch_source
+          cp -a /tmp/stitch/. stitch_source/
+          cat > stitch_source/EXTRACTION_REPORT.md <<'EOF'
+          # Stitch source extraction
+
+          This directory contains the original HTML screen prototypes, design-system specification, and image assets extracted from stitch_nahbal_pharma_procurement_app.zip.
+          The HTML files are design references; the Android app should implement their layouts and tokens natively in Jetpack Compose while retaining existing app behavior.
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stitch_source
+          if git diff --cached --quiet; then
+            echo "No source changes to import."
+          else
+            git commit -m "Import complete Stitch design source"
+            git push
+          fi
 
       - name: Upload extracted Stitch source for implementation
         uses: actions/upload-artifact@v4
