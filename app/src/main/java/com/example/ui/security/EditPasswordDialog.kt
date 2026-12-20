@@ -1,5 +1,7 @@
 package com.example.ui.security
 
+import com.example.ui.components.FullScreenAlertDialog
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
@@ -20,7 +22,7 @@ fun EditPasswordDialog(
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     val configured = EditAccess.isConfigured(settings)
-    AlertDialog(
+    FullScreenAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("صلاحية تعديل البيانات") },
         text = {
