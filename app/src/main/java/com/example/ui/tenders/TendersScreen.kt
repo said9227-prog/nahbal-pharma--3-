@@ -197,7 +197,7 @@ fun TenderDetailDialog(tender: TenderProjectEntity, viewModel: MainViewModel, on
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(400.dp),
+                    .fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("رقم المناقصة: ${tender.tenderNumber}")
@@ -213,7 +213,7 @@ fun TenderDetailDialog(tender: TenderProjectEntity, viewModel: MainViewModel, on
                         Text("إضافة بند")
                     }
                 }
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(items) { item ->
                         // AI Matching evaluation simulation
                         val matchedProduct = products.find {
