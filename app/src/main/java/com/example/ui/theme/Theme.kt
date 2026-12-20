@@ -4,6 +4,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+
+private val ColorOnEmerald = Color(0xFF003823)
 
 private val DarkColorScheme = darkColorScheme(
     primary = EmeraldLight,
@@ -46,8 +49,6 @@ private val LightColorScheme = lightColorScheme(
     outlineVariant = Color(0xFFCBD5E1),
     error = Color(0xFFBA1A1A)
 )
-
-private val ColorOnEmerald = androidx.compose.ui.graphics.Color(0xFF003823)
 
 @Composable
 fun NAHBALPharmaTheme(
