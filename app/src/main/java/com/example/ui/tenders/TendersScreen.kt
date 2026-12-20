@@ -1,5 +1,7 @@
 package com.example.ui.tenders
 
+import com.example.ui.components.FullScreenAlertDialog
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -139,7 +141,7 @@ fun AddTenderDialog(onDismiss: () -> Unit, onSave: (TenderProjectEntity) -> Unit
     var currency by remember { mutableStateOf("USD") }
     var notes by remember { mutableStateOf("") }
 
-    AlertDialog(
+    FullScreenAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("إنشاء مناقصة جديدة", fontWeight = FontWeight.Bold) },
         text = {
@@ -188,7 +190,7 @@ fun TenderDetailDialog(tender: TenderProjectEntity, viewModel: MainViewModel, on
     var showAddItemDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    FullScreenAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(tender.organizationName, fontWeight = FontWeight.Bold) },
         text = {
@@ -261,7 +263,7 @@ fun TenderDetailDialog(tender: TenderProjectEntity, viewModel: MainViewModel, on
     )
 
     if (showDeleteConfirm) {
-        AlertDialog(onDismissRequest = { showDeleteConfirm = false }, title = { Text("تأكيد حذف المناقصة") },
+        FullScreenAlertDialog(onDismissRequest = { showDeleteConfirm = false }, title = { Text("تأكيد حذف المناقصة") },
             text = { Text("هل تريد حذف هذه المناقصة؟ لا يمكن التراجع عن العملية.") },
             confirmButton = { TextButton(onClick = { showDeleteConfirm = false; onDelete() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("نعم، احذف") } },
             dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("إلغاء") } })
@@ -285,7 +287,7 @@ fun AddTenderItemDialog(tenderId: Long, viewModel: MainViewModel, onDismiss: () 
     var unit by remember { mutableStateOf("Box") }
     var country by remember { mutableStateOf("India") }
 
-    AlertDialog(
+    FullScreenAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("إضافة بند للمناقصة", fontWeight = FontWeight.Bold) },
         text = {
