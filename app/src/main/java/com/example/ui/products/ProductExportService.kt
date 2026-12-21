@@ -385,7 +385,7 @@ ${if (imageFile != null) """<Override PartName="/xl/drawings/drawing1.xml" Conte
                 canvas.drawText(value.take(75), 205f, y, body)
                 y +=  thirty()
             }
-            page.let(doc::finishPage)
+            doc.finishPage(page)
         }
         FileOutputStream(file).use { doc.writeTo(it) }
         doc.close()
@@ -414,7 +414,7 @@ ${if (imageFile != null) """<Override PartName="/xl/drawings/drawing1.xml" Conte
                     p.strength, p.dosageForm, p.packSize, p.unit, p.category, p.manufacturer, p.countryOfOrigin,
                     p.brandName, p.registrationNo, p.qualityCertificates, p.description)
                 val row = index + 2
-                append("<row r="$row" ht="28" customHeight="1">")
+                append("<row r=\"$row\" ht=\"28\" customHeight=\"1\">")
                 values.forEachIndexed { i, v -> append(cell(col(i) + row, v)) }
                 append("</row>")
             }
