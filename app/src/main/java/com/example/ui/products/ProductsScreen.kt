@@ -51,8 +51,17 @@ fun ProductsScreen(viewModel: MainViewModel) {
 
     var selectedCategory by remember { mutableStateOf("الكل") }
     var countrySearch by remember { mutableStateOf("") }
-    val categories = listOf("الكل", "Antibiotics", "Analgesics", "Medical Consumables", "I.V. Fluids", "Gastrointestinal", "Cardiovascular", "Vitamins & Supplements")
+    var manufacturerSearch by remember { mutableStateOf("") }
+    var selectedManufacturer by remember { mutableStateOf("الكل") }
+    var categorySearch by remember { mutableStateOf("") }
+    var showCategoryPicker by remember { mutableStateOf(false) }
+    var showCountryPicker by remember { mutableStateOf(false) }
+    var showManufacturerPicker by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf(setOf<Long>()) }
+    var showBulkExport by remember { mutableStateOf(false) }
+    val categories = remember(allProducts) { listOf("الكل") + allProducts.map { it.category.trim() }.filter { it.isNotBlank() }.distinct().sorted() }
     val countries = remember(allProducts) { listOf("الكل") + allProducts.map { it.countryOfOrigin.trim() }.filter { it.isNotBlank() }.distinct().sorted() }
+    val manufacturers = remember(allProducts) { listOf("الكل") + allProducts.map { it.manufacturer.trim() }.filter { it.isNotBlank() }.distinct().sorted() }
 
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedProductForDetail by remember { mutableStateOf<ProductEntity?>(null) }
@@ -61,10 +70,9 @@ fun ProductsScreen(viewModel: MainViewModel) {
     var editUnlocked by remember { mutableStateOf(false) }
     val settings by viewModel.settings.collectAsState()
 
-    val filteredProducts = if (selectedCategory == "الكل") {
-        products
-    } else {
-        products.filter { it.category.contains(selectedCategory, ignoreCase = true) }
+    val filteredProducts = products.filter {
+        (selectedCategory == "الكل" || it.category.contains(selectedCategory, ignoreCase = true)) &&
+        (selectedManufacturer == "الكل" || it.manufacturer.equals(selectedManufacturer, ignoreCase = true))
     }
 
     Scaffold(
@@ -72,6 +80,10 @@ fun ProductsScreen(viewModel: MainViewModel) {
             TopAppBar(
                 title = { Text("إدارة الأصناف الطبية", fontWeight = FontWeight.Bold) },
                 actions = {
+                    if (selectedIds.isNotEmpty()) {
+                        IconButton(onClick = { showBulkExport = true }) { Icon(Icons.Default.Share, contentDescription = "مشاركة المحدد") }
+                        IconButton(onClick = { selectedIds = emptySet() }) { Icon(Icons.Default.Close, contentDescription = "إلغاء التحديد") }
+                    }
                     IconButton(onClick = { showAddDialog = true }) {
                         Icon(Icons.Default.Add, contentDescription = "Add Product")
                     }
@@ -109,6 +121,24 @@ fun ProductsScreen(viewModel: MainViewModel) {
                 shape = RoundedCornerShape(12.dp),
                 singleLine = true
             )
+
+            OutlinedTextField(
+                value = manufacturerSearch,
+                onValueChange = { manufacturerSearch = it; selectedManufacturer = "الكل" },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
+                singleLine = true,
+                placeholder = { Text("عدسة البحث عن الشركة المصنّعة") },
+                leadingIcon = { Icon(Icons.Default.Factory, null) },
+                trailingIcon = { IconButton(onClick = { showManufacturerPicker = true }) { Icon(Icons.Default.ArrowDropDown, "قائمة الشركات") } }
+            )
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { showCategoryPicker = true }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Category, null); Text("تصنيفات الأصناف") }
+                OutlinedButton(onClick = { showCountryPicker = true }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Public, null); Text("بلد المنشأ") }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("الأصناف: " + filteredProducts.size, fontWeight = FontWeight.Bold)
+                TextButton(onClick = { selectedIds = if (selectedIds.size == filteredProducts.size) emptySet() else filteredProducts.map { it.id }.toSet() }) { Text("تحديد الكل") }
+            }
 
             // Country of Origin Search Lens Filter Bar
             Row(
@@ -180,7 +210,7 @@ fun ProductsScreen(viewModel: MainViewModel) {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { selectedProductForDetail = product },
+                            .clickable { if (selectedIds.isNotEmpty()) selectedIds = if (product.id in selectedIds) selectedIds - product.id else selectedIds + product.id else selectedProductForDetail = product },
                         shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.9f)),
                         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
@@ -264,6 +294,14 @@ fun ProductsScreen(viewModel: MainViewModel) {
         }
     }
 
+    if (showCategoryPicker) ProductFilterDialog("تصنيفات الأصناف", categories, categorySearch,
+        onQuery = { categorySearch = it }, onSelect = { selectedCategory = it; showCategoryPicker = false; categorySearch = "" }, onDismiss = { showCategoryPicker = false })
+    if (showCountryPicker) ProductFilterDialog("بلدان المنشأ", countries, countrySearch,
+        onQuery = { countrySearch = it }, onSelect = { viewModel.setCountryFilter(it); showCountryPicker = false }, onDismiss = { showCountryPicker = false })
+    if (showManufacturerPicker) ProductFilterDialog("الشركات المصنّعة", manufacturers, manufacturerSearch,
+        onQuery = { manufacturerSearch = it }, onSelect = { selectedManufacturer = it; manufacturerSearch = if (it == "الكل") "" else it; showManufacturerPicker = false }, onDismiss = { showManufacturerPicker = false })
+    if (showBulkExport) BulkProductExportDialog(allProducts.filter { it.id in selectedIds }, onDismiss = { showBulkExport = false; selectedIds = emptySet() })
+
     if (showAddDialog) {
         AddEditProductDialog(
             onDismiss = { showAddDialog = false },
@@ -299,6 +337,39 @@ fun ProductsScreen(viewModel: MainViewModel) {
             onDismiss = { productToEdit = null; editUnlocked = false },
             onSave = { viewModel.updateProduct(it); productToEdit = null; editUnlocked = false })
     }
+}
+
+@Composable
+private fun ProductFilterDialog(title: String, values: List<String>, query: String, onQuery: (String) -> Unit, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = {
+        Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+            OutlinedTextField(value = query, onValueChange = onQuery, modifier = Modifier.fillMaxWidth(), placeholder = { Text("بحث في القائمة") }, leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true)
+            LazyColumn(Modifier.weight(1f)) {
+                items(values.filter { query.isBlank() || it.contains(query, true) }) { value -> ListItem(headlineContent = { Text(value) }, modifier = Modifier.fillMaxWidth().clickable { onSelect(value) }); Divider() }
+            }
+        }
+    }, confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } })
+}
+
+@Composable
+private fun BulkProductExportDialog(products: List<ProductEntity>, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var format by remember { mutableStateOf("text") }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("مشاركة " + products.size + " أصناف") },
+        text = { Column { Text("اختر صيغة المشاركة"); listOf("text" to "نصوص", "pdf" to "PDF", "xlsx" to "Excel").forEach { (key, label) -> Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = format == key, onClick = { format = key }); Text(label) } } } },
+        confirmButton = { Button(onClick = {
+            try {
+                if (format == "text") {
+                    val body = products.joinToString("\n\n--------------------\n\n") { ProductExportService.buildText(it, emptyList()) }
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, body) }
+                    context.startActivity(android.content.Intent.createChooser(send, "مشاركة الأصناف"))
+                } else {
+                    val file = if (format == "pdf") ProductExportService.createMultiPdf(context, products) else ProductExportService.createMultiXlsx(context, products)
+                    ProductImageStorage.shareExportFile(context, file, if (format == "pdf") "application/pdf" else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "مشاركة الأصناف")
+                }
+                onDismiss()
+            } catch (e: Exception) { android.widget.Toast.makeText(context, e.localizedMessage ?: "تعذر التصدير", android.widget.Toast.LENGTH_LONG).show() }
+        }) { Text("مشاركة الآن") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } })
 }
 
 @Composable
