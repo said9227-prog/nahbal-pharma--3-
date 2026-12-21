@@ -72,7 +72,8 @@ fun ProductsScreen(viewModel: MainViewModel) {
 
     val filteredProducts = products.filter {
         (selectedCategory == "الكل" || it.category.contains(selectedCategory, ignoreCase = true)) &&
-        (selectedManufacturer == "الكل" || it.manufacturer.equals(selectedManufacturer, ignoreCase = true))
+        (selectedManufacturer == "الكل" || it.manufacturer.equals(selectedManufacturer, ignoreCase = true)) &&
+        (manufacturerSearch.isBlank() || it.manufacturer.contains(manufacturerSearch, ignoreCase = true))
     }
 
     Scaffold(
@@ -217,6 +218,11 @@ fun ProductsScreen(viewModel: MainViewModel) {
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                Checkbox(checked = product.id in selectedIds, onCheckedChange = { checked ->
+                                    selectedIds = if (checked) selectedIds + product.id else selectedIds - product.id
+                                })
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
