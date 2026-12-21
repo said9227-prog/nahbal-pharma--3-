@@ -356,6 +356,85 @@ ${if (imageFile != null) """<Override PartName="/xl/drawings/drawing1.xml" Conte
         return file
     }
 
+
+    /** One lightweight PDF containing a page for every selected product. */
+    fun createMultiPdf(context: Context, products: List<ProductEntity>): File {
+        val dir = File(context.cacheDir, "product_exports").apply { mkdirs() }
+        val file = File(dir, "nahbal_products_${System.currentTimeMillis()}.pdf")
+        val doc = PdfDocument()
+        products.forEachIndexed { index, product ->
+            val pageInfo = PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, index + 1).create()
+            val page = doc.startPage(pageInfo)
+            val canvas = page.canvas
+            val title = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = NAVY; textSize = 20f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
+            val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.DKGRAY; textSize = 12f }
+            canvas.drawText("NAHBAL PHARMA - PRODUCT REPORT", MARGIN, 48f, title)
+            canvas.drawText("Product ${index + 1} / ${products.size}", MARGIN, 72f, body)
+            val rows = listOf(
+                "Arabic trade name" to product.tradeNameAr, "Trade name" to product.tradeNameEn,
+                "Scientific name" to product.scientificNameEn, "Arabic scientific name" to product.scientificNameAr,
+                "Strength" to product.strength, "Dosage form" to product.dosageForm,
+                "Pack size" to product.packSize, "Unit" to product.unit, "Category" to product.category,
+                "Manufacturer" to product.manufacturer, "Country of origin" to product.countryOfOrigin,
+                "Brand" to product.brandName, "Registration no." to product.registrationNo,
+                "Quality certificates" to product.qualityCertificates, "Description" to product.description
+            )
+            var y = 110f
+            rows.forEach { (label, value) ->
+                canvas.drawText(label, MARGIN, y, title.apply { textSize = 11f })
+                canvas.drawText(value.take(75), 205f, y, body)
+                y +=  thirty()
+            }
+            page.let(doc::finishPage)
+        }
+        FileOutputStream(file).use { doc.writeTo(it) }
+        doc.close()
+        return file
+    }
+
+    /** Single-sheet XLSX workbook with all selected products as rows. */
+    fun createMultiXlsx(context: Context, products: List<ProductEntity>): File {
+        val dir = File(context.cacheDir, "product_exports").apply { mkdirs() }
+        val file = File(dir, "nahbal_products_${System.currentTimeMillis()}.xlsx")
+        val headers = listOf("رقم الصنف", "الاسم بالعربية", "Trade name", "الاسم العلمي", "Scientific name", "التركيز", "الشكل", "العبوة", "الوحدة", "التصنيف", "الشركة المصنعة", "بلد المنشأ", "العلامة التجارية", "رقم التسجيل", "شهادات الجودة", "الوصف")
+        fun col(n0: Int): String {
+            var n = n0 + 1
+            var s = ""
+            while (n > 0) { val r = (n - 1) % 26; s = ('A'.code + r).toChar() + s; n = (n - 1) / 26 }
+            return s
+        }
+        fun cell(ref: String, value: String, style: Int = 0) =
+            """<c r="$ref" s="$style" t="inlineStr"><is><t xml:space="preserve">${xml(value)}</t></is></c>"""
+        val sheet = buildString {
+            append("""<row r="1" ht="32" customHeight="1">""")
+            headers.forEachIndexed { i, h -> append(cell(col(i) + "1", h, 1)) }
+            append("</row>")
+            products.forEachIndexed { index, p ->
+                val values = listOf(p.id.toString(), p.tradeNameAr, p.tradeNameEn, p.scientificNameAr, p.scientificNameEn,
+                    p.strength, p.dosageForm, p.packSize, p.unit, p.category, p.manufacturer, p.countryOfOrigin,
+                    p.brandName, p.registrationNo, p.qualityCertificates, p.description)
+                val row = index + 2
+                append("<row r="$row" ht="28" customHeight="1">")
+                values.forEachIndexed { i, v -> append(cell(col(i) + row, v)) }
+                append("</row>")
+            }
+        }
+        ZipOutputStream(FileOutputStream(file)).use { zip ->
+            fun entry(name: String, data: String) {
+                zip.putNextEntry(ZipEntry(name)); zip.write(data.toByteArray(Charsets.UTF_8)); zip.closeEntry()
+            }
+            entry("[Content_Types].xml", """<?xml version="1.0" encoding="UTF-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>""")
+            entry("_rels/.rels", """<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""")
+            entry("xl/workbook.xml", """<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="الأصناف المحددة" sheetId="1" r:id="rId1"/></sheets></workbook>""")
+            entry("xl/_rels/workbook.xml.rels", """<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>""")
+            entry("xl/worksheets/sheet1.xml", """<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="22"/><sheetData>$sheet</sheetData><autoFilter ref="A1:${col(headers.size - 1)}${products.size + 1}"/></worksheet>""")
+        }
+        return file
+    }
+
+    private fun thirty(): Float = 30f
+
     private fun date(value: Long): String = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(value))
     private fun safeFileName(value: String): String = value.trim().replace(Regex("[^A-Za-z0-9_\\-]"), "_").take(40).ifBlank { "product" }
     private fun xml(value: String): String = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;")
