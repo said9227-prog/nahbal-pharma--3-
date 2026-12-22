@@ -84,6 +84,9 @@ interface AppDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTenderItem(item: TenderItemEntity): Long
 
+    @Update
+    suspend fun updateTenderItem(item: TenderItemEntity)
+
     @Delete
     suspend fun deleteTenderItem(item: TenderItemEntity)
 
