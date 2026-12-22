@@ -34,7 +34,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
     // Country filter state (lens)
-    private val _countryFilter = MutableStateFlow("الكل")
+    private val _countryFilter = MutableStateFlow("")
     val countryFilter: StateFlow<String> = _countryFilter.asStateFlow()
 
     val allProducts: StateFlow<List<ProductEntity>> = repository.allProducts
@@ -45,11 +45,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
         .debounce(250)
         .flatMapLatest { (query, country) ->
-            if (query.isBlank() && country == "الكل") {
+            if (query.isBlank() && country.isBlank()) {
                 repository.allProducts
             } else {
                 repository.searchProducts(query).map { list ->
-                    if (country == "الكل") list else list.filter { it.countryOfOrigin.contains(country, ignoreCase = true) }
+                    if (country.isBlank()) list else list.filter { it.countryOfOrigin.contains(country, ignoreCase = true) }
                 }
             }
         }
