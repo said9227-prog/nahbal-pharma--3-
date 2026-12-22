@@ -49,19 +49,19 @@ fun ProductsScreen(viewModel: MainViewModel) {
     val searchQuery by viewModel.searchQuery.collectAsState()
     val countryFilter by viewModel.countryFilter.collectAsState()
 
-    var selectedCategory by remember { mutableStateOf("الكل") }
+    var selectedCategory by remember { mutableStateOf("") }
     var countrySearch by remember { mutableStateOf("") }
     var manufacturerSearch by remember { mutableStateOf("") }
-    var selectedManufacturer by remember { mutableStateOf("الكل") }
+    var selectedManufacturer by remember { mutableStateOf("") }
     var categorySearch by remember { mutableStateOf("") }
     var showCategoryPicker by remember { mutableStateOf(false) }
     var showCountryPicker by remember { mutableStateOf(false) }
     var showManufacturerPicker by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(setOf<Long>()) }
     var showBulkExport by remember { mutableStateOf(false) }
-    val categories = remember(allProducts) { listOf("الكل") + allProducts.map { it.category.trim() }.filter { it.isNotBlank() }.distinct().sorted() }
-    val countries = remember(allProducts) { listOf("الكل") + allProducts.map { it.countryOfOrigin.trim() }.filter { it.isNotBlank() }.distinct().sorted() }
-    val manufacturers = remember(allProducts) { listOf("الكل") + allProducts.map { it.manufacturer.trim() }.filter { it.isNotBlank() }.distinct().sorted() }
+    val categories = remember(allProducts) { allProducts.map { it.category.trim() }.filter { it.isNotBlank() }.distinct().sorted() }
+    val countries = remember(allProducts) { allProducts.map { it.countryOfOrigin.trim() }.filter { it.isNotBlank() }.distinct().sorted() }
+    val manufacturers = remember(allProducts) { allProducts.map { it.manufacturer.trim() }.filter { it.isNotBlank() }.distinct().sorted() }
 
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedProductForDetail by remember { mutableStateOf<ProductEntity?>(null) }
@@ -71,8 +71,8 @@ fun ProductsScreen(viewModel: MainViewModel) {
     val settings by viewModel.settings.collectAsState()
 
     val filteredProducts = products.filter {
-        (selectedCategory == "الكل" || it.category.contains(selectedCategory, ignoreCase = true)) &&
-        (selectedManufacturer == "الكل" || it.manufacturer.equals(selectedManufacturer, ignoreCase = true)) &&
+        (selectedCategory.isBlank() || it.category.contains(selectedCategory, ignoreCase = true)) &&
+        (selectedManufacturer.isBlank() || it.manufacturer.equals(selectedManufacturer, ignoreCase = true)) &&
         (manufacturerSearch.isBlank() || it.manufacturer.contains(manufacturerSearch, ignoreCase = true))
     }
 
@@ -109,8 +109,9 @@ fun ProductsScreen(viewModel: MainViewModel) {
                 onValueChange = { viewModel.setSearchQuery(it) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text("بحث عن صنف، اسم علمي، تركيز، شركة...") },
+                    .padding(horizontal = 16.dp, vertical = 3.dp)
+                    .height(54.dp),
+                placeholder = { Text("بحث عن صنف، اسم علمي، تركيز، شركة...", style = MaterialTheme.typography.bodySmall) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -125,10 +126,10 @@ fun ProductsScreen(viewModel: MainViewModel) {
 
             OutlinedTextField(
                 value = manufacturerSearch,
-                onValueChange = { manufacturerSearch = it; selectedManufacturer = "الكل" },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
+                onValueChange = { manufacturerSearch = it; selectedManufacturer = "" },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).height(50.dp),
                 singleLine = true,
-                placeholder = { Text("عدسة البحث عن الشركة المصنّعة") },
+                placeholder = { Text("بحث عن الشركة المصنّعة", style = MaterialTheme.typography.bodySmall) },
                 leadingIcon = { Icon(Icons.Default.Factory, null) },
                 trailingIcon = { IconButton(onClick = { showManufacturerPicker = true }) { Icon(Icons.Default.ArrowDropDown, "قائمة الشركات") } }
             )
@@ -141,64 +142,16 @@ fun ProductsScreen(viewModel: MainViewModel) {
                 TextButton(onClick = { selectedIds = if (selectedIds.size == filteredProducts.size) emptySet() else filteredProducts.map { it.id }.toSet() }) { Text("تحديد الكل") }
             }
 
-            // Country of Origin Search Lens Filter Bar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Default.Public, contentDescription = "Country Lens", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("عدسة المنشأ:", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-            }
-            OutlinedTextField(
-                value = countrySearch,
-                onValueChange = { countrySearch = it; viewModel.setCountryFilter(if (it.isBlank()) "الكل" else it) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                singleLine = true,
-                label = { Text("ابحث أو اكتب بلد المنشأ يدوياً") },
-                leadingIcon = { Icon(Icons.Default.Search, null) },
-                trailingIcon = { if (countrySearch.isNotBlank()) IconButton(onClick = { countrySearch = ""; viewModel.setCountryFilter("الكل") }) { Icon(Icons.Default.Clear, null) } }
-            )
-            LazyRow(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(countries.filter { countrySearch.isBlank() || it.contains(countrySearch, ignoreCase = true) }) { country ->
-                    FilterChip(
-                        selected = countryFilter == country,
-                        onClick = { countrySearch = if (country == "الكل") "" else country; viewModel.setCountryFilter(country) },
-                        label = { Text(country) }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Category Filter Chips
-            LazyRow(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(categories) { category ->
-                    FilterChip(
-                        selected = selectedCategory == category,
-                        onClick = { selectedCategory = category },
-                        label = { Text(category) }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
             // Products List
             LazyColumn(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = 80.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 80.dp)
             ) {
                 items(filteredProducts) { product ->
                     val shelfLife = viewModel.calculateShelfLifeStatus(product.expiryDate, product.minRequiredShelfLifeMonths)
@@ -217,19 +170,22 @@ fun ProductsScreen(viewModel: MainViewModel) {
                         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                Checkbox(checked = product.id in selectedIds, onCheckedChange = { checked ->
-                                    selectedIds = if (checked) selectedIds + product.id else selectedIds - product.id
-                                })
-                            }
+                        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Checkbox(
+                                    checked = product.id in selectedIds,
+                                    onCheckedChange = { checked ->
+                                        selectedIds = if (checked) selectedIds + product.id else selectedIds - product.id
+                                    },
+                                    modifier = Modifier.size(40.dp)
+                                )
                                 Text(
                                     text = product.tradeNameAr.ifBlank { product.tradeNameEn },
+                                    modifier = Modifier.weight(1f),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -300,12 +256,30 @@ fun ProductsScreen(viewModel: MainViewModel) {
         }
     }
 
-    if (showCategoryPicker) ProductFilterDialog("تصنيفات الأصناف", categories, categorySearch,
-        onQuery = { categorySearch = it }, onSelect = { selectedCategory = it; showCategoryPicker = false; categorySearch = "" }, onDismiss = { showCategoryPicker = false })
-    if (showCountryPicker) ProductFilterDialog("بلدان المنشأ", countries, countrySearch,
-        onQuery = { countrySearch = it }, onSelect = { viewModel.setCountryFilter(it); showCountryPicker = false }, onDismiss = { showCountryPicker = false })
-    if (showManufacturerPicker) ProductFilterDialog("الشركات المصنّعة", manufacturers, manufacturerSearch,
-        onQuery = { manufacturerSearch = it }, onSelect = { selectedManufacturer = it; manufacturerSearch = if (it == "الكل") "" else it; showManufacturerPicker = false }, onDismiss = { showManufacturerPicker = false })
+    if (showCategoryPicker) ProductFilterDialog(
+        title = "تصنيفات الأصناف", values = categories, query = categorySearch,
+        clearLabel = "إلغاء فلتر التصنيف",
+        onQuery = { categorySearch = it },
+        onSelect = { selectedCategory = it; showCategoryPicker = false; categorySearch = "" },
+        onClear = { selectedCategory = ""; categorySearch = ""; showCategoryPicker = false },
+        onDismiss = { showCategoryPicker = false }
+    )
+    if (showCountryPicker) ProductFilterDialog(
+        title = "بلدان المنشأ", values = countries, query = countrySearch,
+        clearLabel = "إلغاء فلتر المنشأ",
+        onQuery = { countrySearch = it },
+        onSelect = { viewModel.setCountryFilter(it); showCountryPicker = false; countrySearch = "" },
+        onClear = { viewModel.setCountryFilter(""); countrySearch = ""; showCountryPicker = false },
+        onDismiss = { showCountryPicker = false }
+    )
+    if (showManufacturerPicker) ProductFilterDialog(
+        title = "الشركات المصنّعة", values = manufacturers, query = manufacturerSearch,
+        clearLabel = "إلغاء فلتر الشركة",
+        onQuery = { manufacturerSearch = it },
+        onSelect = { selectedManufacturer = it; manufacturerSearch = ""; showManufacturerPicker = false },
+        onClear = { selectedManufacturer = ""; manufacturerSearch = ""; showManufacturerPicker = false },
+        onDismiss = { showManufacturerPicker = false }
+    )
     if (showBulkExport) BulkProductExportDialog(allProducts.filter { it.id in selectedIds }, onDismiss = { showBulkExport = false; selectedIds = emptySet() })
 
     if (showAddDialog) {
@@ -339,24 +313,55 @@ fun ProductsScreen(viewModel: MainViewModel) {
             onGranted = { showEditPassword = false; editUnlocked = true })
     }
     productToEdit?.takeIf { editUnlocked }?.let { target ->
-        AddEditProductDialog(initialProduct = target, existingCountries = countries.drop(1),
+        AddEditProductDialog(initialProduct = target, existingCountries = countries,
             onDismiss = { productToEdit = null; editUnlocked = false },
             onSave = { viewModel.updateProduct(it); productToEdit = null; editUnlocked = false })
     }
 }
 
 @Composable
-private fun ProductFilterDialog(title: String, values: List<String>, query: String, onQuery: (String) -> Unit, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = {
-        Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
-            OutlinedTextField(value = query, onValueChange = onQuery, modifier = Modifier.fillMaxWidth(), placeholder = { Text("بحث في القائمة") }, leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true)
-            LazyColumn(Modifier.weight(1f)) {
-                items(values.filter { query.isBlank() || it.contains(query, true) }) { value -> ListItem(headlineContent = { Text(value) }, modifier = Modifier.fillMaxWidth().clickable { onSelect(value) }); Divider() }
+private fun ProductFilterDialog(
+    title: String,
+    values: List<String>,
+    query: String,
+    clearLabel: String,
+    onQuery: (String) -> Unit,
+    onSelect: (String) -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = onQuery,
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("بحث في القائمة") },
+                    leadingIcon = { Icon(Icons.Default.Search, null) },
+                    singleLine = true
+                )
+                TextButton(onClick = onClear, modifier = Modifier.align(Alignment.Start)) {
+                    Icon(Icons.Default.FilterAltOff, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(clearLabel)
+                }
+                LazyColumn(Modifier.weight(1f)) {
+                    items(values.filter { query.isBlank() || it.contains(query, true) }) { value ->
+                        ListItem(
+                            headlineContent = { Text(value) },
+                            modifier = Modifier.fillMaxWidth().clickable { onSelect(value) }
+                        )
+                        Divider()
+                    }
+                }
             }
-        }
-    }, confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } })
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } }
+    )
 }
-
 @Composable
 private fun BulkProductExportDialog(products: List<ProductEntity>, onDismiss: () -> Unit) {
     val context = LocalContext.current
