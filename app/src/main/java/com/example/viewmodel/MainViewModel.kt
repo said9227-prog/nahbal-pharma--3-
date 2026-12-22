@@ -123,6 +123,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun addTenderItem(item: TenderItemEntity) = viewModelScope.launch {
         repository.insertTenderItem(item)
     }
+    fun updateTenderItem(item: TenderItemEntity) = viewModelScope.launch {
+        repository.updateTenderItem(item)
+    }
     fun deleteTenderItem(item: TenderItemEntity) = viewModelScope.launch {
         repository.deleteTenderItem(item)
     }
