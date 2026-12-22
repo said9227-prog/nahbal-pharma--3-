@@ -90,6 +90,7 @@ data class TenderProjectEntity(
 data class TenderItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val tenderId: Long,
+    val productId: Long? = null,
     val itemNameOrSearch: String,
     val strength: String,
     val dosageForm: String,
