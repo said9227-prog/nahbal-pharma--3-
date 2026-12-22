@@ -108,7 +108,7 @@ fun ProductsScreen(viewModel: MainViewModel) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 3.dp)
-                    .height(54.dp),
+                    .height(56.dp),
                 placeholder = { Text("بحث عن صنف، اسم علمي، تركيز، شركة...", style = MaterialTheme.typography.bodySmall) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
                 trailingIcon = {
@@ -125,7 +125,7 @@ fun ProductsScreen(viewModel: MainViewModel) {
             OutlinedTextField(
                 value = manufacturerSearch,
                 onValueChange = { manufacturerSearch = it; selectedManufacturer = "" },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).height(50.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).height(56.dp),
                 singleLine = true,
                 placeholder = { Text("بحث عن الشركة المصنّعة", style = MaterialTheme.typography.bodySmall) },
                 leadingIcon = { Icon(Icons.Default.Factory, null) },
