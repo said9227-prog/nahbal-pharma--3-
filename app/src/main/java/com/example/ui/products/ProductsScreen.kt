@@ -22,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,7 +46,6 @@ fun ProductsScreen(viewModel: MainViewModel) {
     val products by viewModel.products.collectAsState()
     val allProducts by viewModel.allProducts.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
-    val countryFilter by viewModel.countryFilter.collectAsState()
 
     var selectedCategory by remember { mutableStateOf("") }
     var countrySearch by remember { mutableStateOf("") }
@@ -139,7 +137,7 @@ fun ProductsScreen(viewModel: MainViewModel) {
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("الأصناف: " + filteredProducts.size, fontWeight = FontWeight.Bold)
-                TextButton(onClick = { selectedIds = if (selectedIds.size == filteredProducts.size) emptySet() else filteredProducts.map { it.id }.toSet() }) { Text("تحديد الكل") }
+                TextButton(onClick = { selectedIds = if (selectedIds.size == filteredProducts.size) emptySet() else filteredProducts.map { it.id }.toSet() }) { Text("تحديد المعروض") }
             }
 
             Spacer(modifier = Modifier.height(2.dp))
@@ -344,7 +342,7 @@ private fun ProductFilterDialog(
                     singleLine = true
                 )
                 TextButton(onClick = onClear, modifier = Modifier.align(Alignment.Start)) {
-                    Icon(Icons.Default.FilterAltOff, contentDescription = null)
+                    Icon(Icons.Default.Clear, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
                     Text(clearLabel)
                 }
