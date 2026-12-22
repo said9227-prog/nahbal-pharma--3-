@@ -48,6 +48,7 @@ class PharmaRepository(private val dao: AppDao) {
     // Tender Items
     fun getItemsForTender(tenderId: Long) = dao.getItemsForTender(tenderId)
     suspend fun insertTenderItem(item: TenderItemEntity) = dao.insertTenderItem(item)
+    suspend fun updateTenderItem(item: TenderItemEntity) = dao.updateTenderItem(item)
     suspend fun deleteTenderItem(item: TenderItemEntity) = dao.deleteTenderItem(item)
 
     // Settings
